@@ -7,6 +7,7 @@ of what the user typed (parameters, playlists, tracking) is passed on.
 
 from __future__ import annotations
 
+import json
 import re
 from urllib.parse import parse_qs, urlsplit
 
@@ -25,6 +26,12 @@ _HOSTS = frozenset(
 _SHORT_HOST = "youtu.be"
 # Paths of the form /<kind>/<id>
 _ID_PATHS = frozenset({"shorts", "live", "embed", "v"})
+
+MAX_DESCRIPTION = 6000  # characters; YouTube itself allows 5000
+_DESCRIPTION_RE = re.compile(r'"shortDescription"\s*:\s*"((?:[^"\\]|\\.)*)"')
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+# The details of the video come first, the description a little later.
+_WINDOW = 30000
 
 
 def youtube_id(url: str) -> str | None:
@@ -66,3 +73,27 @@ def thumbnail_urls(video_id: str) -> list[str]:
         f"https://i.ytimg.com/vi/{video_id}/maxresdefault.jpg",
         f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg",
     ]
+
+
+def description_from_page(page: str, video_id: str) -> str:
+    """Return the description of a video from the text of its watch page.
+
+    The page carries the details of the video as JSON for the player. Only the
+    details of this very video count (a page also names other videos). An empty
+    string means that there is none, for example because the page was not the
+    watch page but a notice that has to be accepted first.
+    """
+    anchor = re.search(
+        r'"videoDetails"\s*:\s*\{\s*"videoId"\s*:\s*"' + re.escape(video_id) + '"', page
+    )
+    if anchor is None:
+        return ""
+    match = _DESCRIPTION_RE.search(page, anchor.end(), anchor.end() + _WINDOW)
+    if match is None:
+        return ""
+    try:
+        text = json.loads(f'"{match.group(1)}"')
+    except ValueError:
+        return ""
+    text = _CONTROL_RE.sub("", str(text).replace("\r\n", "\n").replace("\r", "\n"))
+    return text.strip()[:MAX_DESCRIPTION]

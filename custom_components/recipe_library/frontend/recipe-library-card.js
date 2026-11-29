@@ -120,9 +120,11 @@ const STRINGS = {
     importNote:
       "Pages that describe their recipe in a structured way, which most recipe sites do, are read directly. Other pages are read by an AI if one is set up, and then the text of the page is sent to its provider. The photo is imported too, if it is available.",
     importVideoNote:
-      "YouTube links are watched by Google Gemini, which has to be set up for Videos in the settings of Recipe Library. Only the link is sent to Google, which loads the video itself. This can take a minute.",
+      "YouTube links are watched by Google Gemini, which has to be set up for Videos in the settings of Recipe Library. The description of the video is read as well. Only the link and the description are sent to Google, which loads the video itself. This can take a minute.",
     importedHint: "Imported from the web. Please check the recipe before you save it.",
     aiHint: "Read by an AI. AI can make mistakes: please check the amounts and steps before you save.",
+    descriptionHint:
+      "The description of the video could not be loaded, so amounts that are only listed there may be missing. Copy the description and import it under Text or photo.",
     fImportText: "Recipe text",
     phImportText: "Paste the recipe here, for example a caption, a copied web page or your own notes",
     fImportPicture: "Photo or screenshot (optional)",
@@ -251,9 +253,11 @@ const STRINGS = {
     importNote:
       "Seiten, die ihr Rezept strukturiert beschreiben, was die meisten Rezeptseiten tun, werden direkt gelesen. Andere Seiten liest eine KI, falls eine eingerichtet ist, und dann wird der Text der Seite an deren Anbieter gesendet. Das Foto wird mit übernommen, sofern es verfügbar ist.",
     importVideoNote:
-      "YouTube-Links schaut Google Gemini an, das unter Videos in den Einstellungen von Recipe Library eingerichtet sein muss. Nur der Link wird an Google gesendet, Google lädt das Video selbst. Das kann eine Minute dauern.",
+      "YouTube-Links schaut Google Gemini an, das unter Videos in den Einstellungen von Recipe Library eingerichtet sein muss. Die Beschreibung des Videos wird mitgelesen. Nur der Link und die Beschreibung werden an Google gesendet, Google lädt das Video selbst. Das kann eine Minute dauern.",
     importedHint: "Aus dem Web importiert. Bitte das Rezept vor dem Speichern prüfen.",
     aiHint: "Von einer KI gelesen. KI kann sich irren: bitte Mengen und Schritte vor dem Speichern prüfen.",
+    descriptionHint:
+      "Die Beschreibung des Videos konnte nicht geladen werden, Mengen, die nur dort stehen, können deshalb fehlen. Kopiere die Beschreibung und importiere sie unter Text oder Bild.",
     fImportText: "Rezepttext",
     phImportText: "Rezept hier einfügen, zum Beispiel eine Beschreibung, eine kopierte Webseite oder eigene Notizen",
     fImportPicture: "Foto oder Screenshot (optional)",
@@ -1595,6 +1599,7 @@ class RecipeLibraryCard extends HTMLElement {
       source: recipe?.source ?? "",
       image: recipe?.image ?? "",
       imageIssue: imported ? (recipe?.image_issue ?? "") : "",
+      descriptionIssue: imported ? (recipe?.description_issue ?? "") : "",
       originalImage: saved ? (recipe.image ?? "") : "",
       uploading: false,
       photoError: null,
@@ -1670,6 +1675,9 @@ class RecipeLibraryCard extends HTMLElement {
         { class: "scroll", "data-scroll": "" },
         d.imported
           ? h("div", { class: "info inline" }, icon("info", 20), this._t(d.ai ? "aiHint" : "importedHint"))
+          : null,
+        d.imported && d.descriptionIssue
+          ? h("div", { class: "info inline" }, icon("info", 20), this._t("descriptionHint"))
           : null,
         this._textField("title", this._t("fTitle")),
         h("div", { class: "flabel", id: "rl-photo-label" }, this._t("fPhoto")),
