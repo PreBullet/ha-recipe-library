@@ -8,6 +8,7 @@ saved before the user presses Save.
 
 from __future__ import annotations
 
+import json
 import re
 from html.parser import HTMLParser
 from typing import Any
@@ -32,6 +33,7 @@ MIN_PAGE_TEXT = 80
 KIND_TEXT = "text"  # text pasted by the user
 KIND_PAGE = "page"  # the text of a web page
 KIND_IMAGE = "image"  # a screenshot or a photo, optionally with a note
+KIND_VIDEO = "video"  # a video that the AI watches itself
 
 
 class AiUnavailableError(LibraryError):
@@ -56,6 +58,24 @@ class AiTimeoutError(LibraryError):
     """The AI did not answer in time."""
 
     code = "ai_timeout"
+
+
+class AiVideoUnavailableError(LibraryError):
+    """No Google Gemini entity is there to watch a video."""
+
+    code = "ai_video_unavailable"
+
+
+class AiRateLimitedError(LibraryError):
+    """The provider refused the request because a limit or quota is used up."""
+
+    code = "ai_rate_limited"
+
+
+class VideoFailedError(LibraryError):
+    """The provider could not watch the video (private, removed, too long ...)."""
+
+    code = "video_failed"
 
 
 # -- what the AI is asked
@@ -114,8 +134,27 @@ def _quoted(text: str) -> str:
     return f"<source>\n{_SOURCE_END_RE.sub('< /source>', text)}\n</source>"
 
 
+def _json_shape() -> str:
+    """Describe the answer for an AI that cannot be handed a schema."""
+    lines = ["Answer with one JSON object and nothing else. Its keys:"]
+    for key, description, required, multiple in FIELDS:
+        kind = "list of texts" if multiple else "text"
+        lines.append(
+            f'- "{key}" ({kind}, {"required" if required else "optional"}): '
+            f"{description}"
+        )
+    return "\n".join(lines)
+
+
 def build_instructions(kind: str, text: str = "") -> str:
     """Return what the AI is told for a kind of source."""
+    if kind == KIND_VIDEO:
+        intro = (
+            "The attached video shows a recipe, for example a cooking video. "
+            "Read the recipe from what is said and shown in it, including text "
+            "on the screen."
+        )
+        return f"{intro}\n\n{_RULES}\n\n{_json_shape()}"
     if kind == KIND_IMAGE:
         intro = (
             "The attached picture shows a recipe, for example a screenshot "
@@ -130,6 +169,23 @@ def build_instructions(kind: str, text: str = "") -> str:
     else:
         intro = "A text follows. It contains a recipe.\n" + _quoted(text)
     return f"{intro}\n\n{_RULES}"
+
+
+def parse_json_answer(answer: Any) -> Any:
+    """Return the JSON in the text answer of an AI.
+
+    Raises ``AiFailedError`` if there is none. Answers wrapped in a code block
+    are accepted, because some models add one even when told not to.
+    """
+    if not isinstance(answer, str):
+        raise AiFailedError("the AI did not answer")
+    text = answer.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[-1].removesuffix("```").strip()
+    try:
+        return json.loads(text)
+    except ValueError as err:
+        raise AiFailedError("the answer of the AI is not JSON") from err
 
 
 # -- the text of a web page

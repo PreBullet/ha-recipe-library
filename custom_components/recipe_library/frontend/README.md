@@ -27,6 +27,10 @@ Notes for changes:
   import runs.
 - Import: the add view sends the address with `recipe_library/import/url` and
   opens the returned draft in the edit form with `_startEdit(draft, { imported: true })`.
+  YouTube links go through the same command (`isVideoLink` only decides the busy
+  label, the sparkle icon, the note under the field and the wording of the error
+  messages; the server recognises the link itself). The draft then has `ai: true`
+  and the video thumbnail as its stored photo.
   The draft's photo is already stored on the server, so leaving the form or the
   add view (also while it still loads) releases it with `image/discard`. If the
   draft has no photo, `image_issue` tells the form which hint to show.

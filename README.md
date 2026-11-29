@@ -1,14 +1,15 @@
 # ha-recipe-library
 
-Simple recipe library for Home Assistant: enter recipes, organise them with your own categories and browse them in a dashboard card. Recipes can be imported from web pages, and read by an AI from pasted text, screenshots and photos. Import from YouTube and social media is planned (see the [roadmap](#roadmap)).
+Simple recipe library for Home Assistant: enter recipes, organise them with your own categories and browse them in a dashboard card. Recipes can be imported from web pages and from YouTube videos, and read by an AI from pasted text, screenshots and photos. Import from TikTok and Instagram is planned (see the [roadmap](#roadmap)).
 
-> **Status: v0.5.0.** Storage, manual entry, photos, categories, search, filter, edit/delete, the dashboard card, the [import from web pages](#import-from-a-web-page) and the [import from text or a photo](#import-from-text-or-a-photo) with an AI work. **Import from videos (YouTube, TikTok, Instagram) is not available yet.** The AI import needs an AI provider in Home Assistant, see [AI settings](#ai-settings).
+> **Status: v0.6.0.** Storage, manual entry, photos, categories, search, filter, edit/delete, the dashboard card, the [import from web pages](#import-from-a-web-page), the [import from YouTube](#import-from-youtube) and the [import from text or a photo](#import-from-text-or-a-photo) work. **Import from TikTok and Instagram is not available yet.** The AI import needs an AI provider in Home Assistant, see [AI settings](#ai-settings). The YouTube import needs Google Gemini and is new: it has been tested with simulated answers, so please report how it works with your setup.
 
 ## What it is
 
 A small, focused library for recipes you want to keep:
 
 - **Import from a web page**: paste a link, check the recipe and save it. No AI needed for the many sites that publish structured recipe data; other pages are read by an AI if you have set one up.
+- **Import from YouTube**: paste the link of a cooking video and Google Gemini watches it and writes down the recipe. The thumbnail becomes the photo. Needs the Google Generative AI integration.
 - **Import from text or a photo**: paste a recipe, or choose a screenshot or a photo of a cookbook page, and an AI reads it. You always check the result before it is saved.
 - **Add recipes by hand**: title, an optional photo, time, servings, ingredients (one per line), instructions (one step per paragraph), notes and a source link or note.
 - **Browse** them in a library card on your dashboard, with search and filtering by category.
@@ -63,7 +64,7 @@ The card is available in English and German and uses your Home Assistant languag
 
 ## Using the library
 
-- **Add**: tap **+**. The next screen offers the ways to add a recipe: **Link** (import from a web page, see [Import from a web page](#import-from-a-web-page)), **Manual** (the empty form, only the title is required) and **Text or photo** (an AI reads a pasted text, a screenshot or a photo, see [Import from text or a photo](#import-from-text-or-a-photo)).
+- **Add**: tap **+**. The next screen offers the ways to add a recipe: **Link** (import from a web page or a YouTube video, see [Import from a web page](#import-from-a-web-page) and [Import from YouTube](#import-from-youtube)), **Manual** (the empty form, only the title is required) and **Text or photo** (an AI reads a pasted text, a screenshot or a photo, see [Import from text or a photo](#import-from-text-or-a-photo)).
 - **Photo**: in the edit form tap **Choose photo** (on a phone this offers the camera or the gallery). The photo is shrunk in your browser before it is uploaded, so large camera pictures are fine. Use **Change photo** or **Remove photo** later. Recipes without a photo show a neutral placeholder.
 - **Filter**: tap one or more category chips. A recipe has to match **all** selected categories. **All** clears the filter.
 - **Search**: finds text in the title, ingredients, notes and category names, together with the selected filters.
@@ -82,9 +83,9 @@ Tile and field backgrounds are derived from the text and card colours, the accen
 
 - **Other cards or custom integrations: none.** No HACS frontend card, no `card-mod`, no extra dashboard resource.
 - **Home Assistant components:** `frontend`, `http` and `websocket_api`. They are part of every standard installation and are set up automatically.
-- **AI provider (optional, only for the AI import):** an integration that offers an AI Task entity, for example OpenAI, Google Gemini, Anthropic or Ollama. For pictures the entity has to accept attachments. The library itself, photos, categories and the import of pages with structured recipe data do not need it. See [AI settings](#ai-settings).
-- **Python packages:** none.
-- **Network access:** only when you import: Home Assistant then loads the web page you entered (and its photo). If an AI reads something, that content goes to the provider of the AI Task entity you chose, see [AI settings](#ai-settings). Nothing else is contacted, and there is no telemetry. See [Import from a web page](#import-from-a-web-page).
+- **AI provider (optional, only for the AI import):** an integration that offers an AI Task entity, for example OpenAI, Google Gemini, Anthropic or Ollama. For pictures the entity has to accept attachments. **For YouTube videos it has to be Google Gemini** (the *Google Generative AI* integration), see [Import from YouTube](#import-from-youtube). The library itself, photos, categories and the import of pages with structured recipe data do not need it. See [AI settings](#ai-settings).
+- **Python packages:** none. (The Google Generative AI integration brings its own.)
+- **Network access:** only when you import: Home Assistant then loads the web page you entered (and its photo), or the thumbnail of a YouTube video. If an AI reads something, that content goes to the provider of the AI Task entity you chose, see [AI settings](#ai-settings). For a YouTube video, Google loads the video itself. Nothing else is contacted, and there is no telemetry. See [Import from a web page](#import-from-a-web-page) and [Import from YouTube](#import-from-youtube).
 - **Home Assistant version:** 2025.8 or newer. Tested with 2026.2.
 
 ## Import from a web page
@@ -131,6 +132,31 @@ Typical uses: a caption copied from social media, a recipe from a messaging app,
 - **Messages:** the card tells you if no AI is available, if the chosen entity cannot read pictures, if the AI took too long or failed, and if no recipe was found. The Home Assistant log has the details of a failure.
 - **Media browser:** to hand the picture to the AI, the integration registers a media source called *Recipe Library*. It appears in the media browser as an empty folder. Pictures are not listed there, and only pictures stored by the library can be resolved through it.
 
+## Import from YouTube
+
+Tap **+**, stay on **Link**, paste the link of a YouTube video and tap **Import**. Normal watch links, short links (`youtu.be`), Shorts, live and embed links work. The recipe opens in the edit form, marked as read by an AI, and **nothing is saved until you press Save**. An AI can misread amounts, units and steps, so please check the draft. The import takes about a minute, long videos take longer.
+
+**How it works.** Home Assistant's AI Task can only hand files to an AI, not links, and Google Gemini can watch a YouTube video from its link. So for videos the integration asks Gemini directly, through the connection that the *Google Generative AI* integration of Home Assistant has set up (your API key is never read or copied). Gemini loads the video from YouTube itself and reads the recipe from what is said and shown, including text on the screen. **The video itself is not downloaded** to your Home Assistant (only its thumbnail, see below), and no extra software such as `yt-dlp` or `ffmpeg` is needed.
+
+**What you need.**
+
+- The **Google Generative AI** integration, set up in Home Assistant with an AI Task entity (Settings > Devices & services).
+- In the [AI settings](#ai-settings) choose that Google AI Task entity for **Videos**. If you leave it empty, the preferred AI Task entity of Home Assistant is used, as long as that one is a Google one. An entity of another provider cannot be used for videos, because a YouTube link can only be handed to Gemini, and the card tells you so.
+
+**What to know.**
+
+- **Public videos only.** Gemini cannot watch private or unlisted videos, and Google can refuse some others. The card then says that the video could not be read.
+- **Google's rules apply.** Watching YouTube videos is a preview feature of the Gemini API. It uses many tokens, and Google limits how much video the free tier may watch per day (currently 8 hours). When the limit is reached the card says so. Please check Google's current documentation for limits and prices.
+- **What is sent:** only the plain watch address of the video (built from its 11 character video id, so playlists, times and tracking parameters of your link are dropped) and the instructions for the AI, to Google. Your recipes and your Home Assistant data are not sent.
+- **The photo** is the thumbnail of the video. Home Assistant loads it from YouTube's picture server (`i.ytimg.com`) with the same safeguards as other photos, so it is only stored for the draft and removed when you cancel. If it cannot be loaded, the form tells you and you can choose a photo yourself.
+- **The AI only reads.** It gets no tools and no access to your Home Assistant. Its answer is treated as untrusted and shown only as a draft, exactly like in [Import from text or a photo](#import-from-text-or-a-photo). A video can contain spoken or written instructions aimed at an AI, which is one more reason why nothing is saved without your check.
+- **Language:** the recipe stays in the language of the video and is not translated.
+- **Limits:** 3 minutes for the AI to answer.
+
+**Fallback.** If a video cannot be read (or your Gemini limit is reached), copy the description of the video, where many creators write the recipe, and paste it under **Text or photo**.
+
+**A note on stability.** To hand a link to Gemini, the integration uses the client object that the Google Generative AI integration keeps internally. That is not a public interface of Home Assistant, so a Home Assistant or Google integration update could stop it from working. The integration checks everything it relies on and then answers with the message that Gemini is not available for videos, it never breaks the rest of the library. If this happens please open an issue with your Home Assistant version.
+
 ## AI settings
 
 The AI import does not use a fixed AI provider. It uses Home Assistant's [AI Task](https://www.home-assistant.io/integrations/ai_task/), so you decide which provider does which job. You could, for example, let one provider read videos and another one read images.
@@ -141,12 +167,12 @@ Open **Settings > Devices & services > Recipe Library > Configure** and choose a
 | --- | --- |
 | Websites and text | recipes on web pages and pasted text |
 | Images and screenshots | screenshots and photos, for example of a cookbook page |
-| Videos | recipes in videos |
+| Videos | recipes in YouTube videos (Google Gemini only) |
 
 - **Empty field:** the preferred AI Task entity of Home Assistant is used (Settings > System > AI).
 - **Change it any time:** open the form again. The choice is read when an import runs, so no restart or reload is needed.
-- **Requirements:** entities for images and videos have to accept attachments, and whether a provider understands video at all depends on the provider. The list shows every AI Task entity, an entity that cannot do a job is reported when it is used.
-- **Where it is used:** *Websites and text* reads pasted text and pages without structured data, *Images and screenshots* reads pictures. *Videos* is saved but not used yet, it is for the YouTube import that comes later. A web page with structured recipe data never uses AI.
+- **Requirements:** entities for images have to accept attachments. The entity for videos has to belong to the Google Generative AI integration, because only Gemini can watch a YouTube video from its link. The list shows every AI Task entity, an entity that cannot do a job is reported when it is used.
+- **Where it is used:** *Websites and text* reads pasted text and pages without structured data, *Images and screenshots* reads pictures. *Videos* is used for YouTube links, see [Import from YouTube](#import-from-youtube). A web page with structured recipe data never uses AI.
 - **Without a choice:** if no AI Task entity is chosen and Home Assistant has no preferred one, nothing is sent and the card says that no AI is available.
 - **Privacy:** an AI import sends the imported content (text, page text or picture) to the provider behind the entity you chose. If you use a cloud provider, that is your own account and its terms. The integration itself contacts nothing else.
 
@@ -175,18 +201,18 @@ For other cards or scripts. All commands need an authenticated Home Assistant We
 | `recipe_library/tag/delete`      | `tag_id`                                                                                     | `{affected: <number of recipes>}`       |
 | `recipe_library/image/upload`    | `data` (base64 of a JPEG, PNG or WebP, at most 2 MB)                                          | `{image: <file name>}`, to be used in `recipe/save` |
 | `recipe_library/image/discard`   | `image` (file name)                                                                          | Deletes an uploaded photo that no recipe uses |
-| `recipe_library/import/url`      | `url` (address of a web page)                                                                | A draft `{title, time, servings, ingredients, steps, notes, source, image, image_issue, ai}`. Nothing is saved; `image` is a stored photo that no recipe uses yet, so use it in `recipe/save` or release it with `image/discard`. `image_issue` is empty if there is a photo, otherwise `not_found`, `too_large` or `download_failed`. `ai` is `true` if an AI read the page. Leave `image_issue` and `ai` out when you save the draft |
+| `recipe_library/import/url`      | `url` (address of a web page or of a YouTube video)                                                            | A draft `{title, time, servings, ingredients, steps, notes, source, image, image_issue, ai}`. Nothing is saved; `image` is a stored photo that no recipe uses yet, so use it in `recipe/save` or release it with `image/discard`. `image_issue` is empty if there is a photo, otherwise `not_found`, `too_large` or `download_failed`. `ai` is `true` if an AI read the page or watched the video. For a YouTube link the draft has the plain watch address as `source` and the thumbnail as `image`. Leave `image_issue` and `ai` out when you save the draft |
 | `recipe_library/import/text`     | `text` (up to 30,000 characters, may be empty), `image` (file name from `image/upload`, may be empty; at least one of the two) | A draft like above, always with `image: ""`, `image_issue: ""` and `ai: true`. The AI only reads the picture: it is not the photo of the draft, and you should release it with `image/discard` afterwards |
 
-A recipe's `image` field holds a file name; the photo itself is at `/api/recipe_library/image/<file name>`. Errors use the codes `invalid_format`, `not_found`, `name_exists`, `limit_reached` and `image_too_large`, for the import `invalid_url`, `blocked_url`, `fetch_failed`, `page_too_large`, `not_html` and `no_recipe`, and for the AI `ai_unavailable` (no AI Task entity), `ai_no_attachments` (the entity cannot read pictures), `ai_timeout` and `ai_failed`.
+A recipe's `image` field holds a file name; the photo itself is at `/api/recipe_library/image/<file name>`. Errors use the codes `invalid_format`, `not_found`, `name_exists`, `limit_reached` and `image_too_large`, for the import `invalid_url`, `blocked_url`, `fetch_failed`, `page_too_large`, `not_html` and `no_recipe`, and for the AI `ai_unavailable` (no AI Task entity), `ai_no_attachments` (the entity cannot read pictures), `ai_timeout` and `ai_failed`, and for videos `ai_video_unavailable` (the entity for videos is not a usable Gemini entity), `ai_rate_limited` (the limit of the provider is reached) and `video_failed` (Gemini could not read the video, for example because it is not public).
 
 ## Roadmap
 
 1. **Library**: storage, manual entry with photo, categories (create, rename, delete), search and filter, edit and delete, dashboard card. *Done.*
 2. **Website import** from structured recipe data, no AI. *Done.*
-3. **AI import** through the AI Task entities from the AI settings: pages without structured data, pasted text, screenshots and cookbook photos. *Done (this version).*
-4. **YouTube import**: uses the AI Task entity chosen for videos. How a video reaches the AI, and which providers can read video, is decided with that stage.
-5. **TikTok and Instagram**: best effort, because downloading these videos is often blocked. Text and image import (pasted caption, screenshot, cookbook photo) is the reliable fallback and also works for any other source.
+3. **AI import** through the AI Task entities from the AI settings: pages without structured data, pasted text, screenshots and cookbook photos. *Done.*
+4. **YouTube import**: Google Gemini watches the video from its link, nothing is downloaded. *Done (this version).* If this does not hold up in practice, the alternative is to read the sound of the video (subtitles or transcription) like some other recipe tools do, which would need extra software.
+5. **TikTok and Instagram**: best effort, because these videos are often not accessible from outside. Text and image import (pasted caption, screenshot, cookbook photo) is the reliable fallback and also works for any other source.
 
 ## Development
 
@@ -200,6 +226,8 @@ custom_components/recipe_library/
   web_import.py      puts the import together: download, read (with the AI as fallback), store the photo
   ai_recipe.py       what the AI is asked and how its answer becomes a draft (no Home Assistant imports)
   ai_import.py       runs the AI Task for text, pictures and page text
+  video.py           recognises YouTube links, builds the watch and thumbnail addresses (no Home Assistant imports)
+  ai_video.py        lets Gemini watch a YouTube video through the Google integration
   media_source.py    hands a stored picture to AI Task as an attachment
   images.py          photo checks and files (no Home Assistant imports)
   views.py           HTTP view that serves the photos
@@ -235,7 +263,7 @@ This integration was created with the help of AI ("vibe coding"): the code, the 
 
 ## Kurzfassung auf Deutsch
 
-Eine schlanke Rezept-Bibliothek für Home Assistant. Rezepte lassen sich von Hand anlegen (auf Wunsch mit Foto), mit eigenen Kategorien organisieren und über eine Karte im Dashboard durchsuchen und filtern. Mehrere Kategorien pro Rezept sind möglich, eine Umbenennung wirkt sofort in allen Rezepten und Filtern. Jedes Rezept bleibt jederzeit bearbeitbar und löschbar. Rezepte lassen sich von Webseiten importieren, außerdem liest eine KI auf Wunsch Rezepte aus eingefügtem Text, Screenshots und Fotos. Der Import aus Videos (YouTube, Social Media) folgt in der nächsten Stufe.
+Eine schlanke Rezept-Bibliothek für Home Assistant. Rezepte lassen sich von Hand anlegen (auf Wunsch mit Foto), mit eigenen Kategorien organisieren und über eine Karte im Dashboard durchsuchen und filtern. Mehrere Kategorien pro Rezept sind möglich, eine Umbenennung wirkt sofort in allen Rezepten und Filtern. Jedes Rezept bleibt jederzeit bearbeitbar und löschbar. Rezepte lassen sich von Webseiten und aus YouTube-Videos importieren, außerdem liest eine KI auf Wunsch Rezepte aus eingefügtem Text, Screenshots und Fotos. Der Import aus TikTok und Instagram folgt in der nächsten Stufe.
 
 Bewusst nicht enthalten: Essensplaner, Einkaufslisten, Zeitstrahl, Zutaten-Datenbank und eine eigene Benutzerverwaltung. Zutaten sind einfache Textzeilen im Rezept. Jeder angemeldete Home-Assistant-Benutzer kann die Bibliothek nutzen.
 
@@ -243,15 +271,17 @@ Bewusst nicht enthalten: Essensplaner, Einkaufslisten, Zeitstrahl, Zutaten-Daten
 
 **Design:** Die Karte nutzt ausschließlich Theme-Variablen von Home Assistant und passt sich dem aktiven Theme (hell, dunkel, eigene Themes) automatisch an.
 
-**Abhängigkeiten:** keine zu anderen Karten oder Integrationen, keine Python-Pakete, Netzwerkzugriff nur beim Import (die eingegebene Webseite und ihr Foto). Voraussetzung sind nur die Home-Assistant-Bordmittel `frontend`, `http` und `websocket_api`. Nur für den KI-Import wird optional ein KI-Anbieter mit AI-Task-Entität gebraucht (z. B. OpenAI, Google Gemini, Anthropic oder Ollama). Für Bilder muss die Entität Anhänge annehmen.
+**Abhängigkeiten:** keine zu anderen Karten oder Integrationen, keine Python-Pakete, Netzwerkzugriff nur beim Import (die eingegebene Webseite und ihr Foto). Voraussetzung sind nur die Home-Assistant-Bordmittel `frontend`, `http` und `websocket_api`. Nur für den KI-Import wird optional ein KI-Anbieter mit AI-Task-Entität gebraucht (z. B. OpenAI, Google Gemini, Anthropic oder Ollama). Für Bilder muss die Entität Anhänge annehmen. Für YouTube-Videos braucht es die Integration *Google Generative AI* (Gemini).
 
-**Rezept hinzufügen:** Das Plus öffnet die Auswahl *Link* (Import von einer Webseite), *Manuell* (leeres Formular) und *Text oder Bild* (eine KI liest einen eingefügten Text, einen Screenshot oder ein Foto).
+**Rezept hinzufügen:** Das Plus öffnet die Auswahl *Link* (Import von einer Webseite oder einem YouTube-Video), *Manuell* (leeres Formular) und *Text oder Bild* (eine KI liest einen eingefügten Text, einen Screenshot oder ein Foto).
 
 **Import von Webseiten:** Unter *Link* die Adresse einfügen (der Knopf im Feld fügt aus der Zwischenablage ein, wo der Browser das erlaubt). Das Rezept öffnet sich zum Prüfen im Bearbeiten-Formular und wird erst mit *Speichern* abgelegt. Gelesen werden die strukturierten Rezeptdaten (schema.org, JSON-LD), die die meisten Rezeptseiten für Suchmaschinen bereitstellen. Dafür wird **keine KI** benötigt. Hat eine Seite keine solchen Daten, liest sie eine KI, **sofern eine verfügbar ist** (gewählte oder bevorzugte AI-Task-Entität). Dann wird der sichtbare Text der Seite (höchstens 30.000 Zeichen) an deren Anbieter gesendet. Ohne verfügbare KI wird nichts gesendet, es kommt die Meldung, dass kein Rezept gefunden wurde. Nicht unterstützt: Seiten die das Rezept erst per JavaScript anzeigen oder automatische Abrufe blockieren, und Seiten im eigenen Netzwerk. Zum Schutz lädt der Home-Assistant-Server nur öffentliche Webseiten (nur http/https auf den Standardports, keine Adressen im eigenen Netzwerk oder von Home Assistant selbst, auch nicht über Weiterleitungen oder Hostnamen, Größen- und Zeitlimits). Das Foto der Seite wird mit übernommen, sofern es JPEG, PNG oder WebP bis 2 MB ist. Es wird aus den Rezeptdaten gelesen, ersatzweise aus dem Vorschaubild der Seite (`og:image`). Fehlt es trotzdem, nennt das Formular den Grund, und das Foto lässt sich selbst wählen.
 
+**Import von YouTube:** Unter *Link* den Link eines YouTube-Videos einfügen und *Importieren* tippen (normale Links, `youtu.be`, Shorts und Live-Links gehen). Google Gemini schaut sich das Video selbst an und liest das Rezept aus dem, was gesagt und gezeigt wird, auch aus eingeblendetem Text. Das Video wird **nicht heruntergeladen** (nur das Vorschaubild), es sind keine zusätzlichen Programme nötig (kein `yt-dlp`, kein `ffmpeg`). Das Rezept öffnet sich zum Prüfen im Bearbeiten-Formular und wird erst mit *Speichern* abgelegt; eine KI kann sich bei Mengen und Schritten irren. Das Vorschaubild des Videos wird zum Foto. Voraussetzung ist die Integration *Google Generative AI* mit einer AI-Task-Entität, die in den KI-Einstellungen unter *Videos* gewählt wird (oder bei leerem Feld die bevorzugte AI-Task-Entität von Home Assistant, sofern sie von Google ist). Andere Anbieter können keine Videos lesen. Nur öffentliche Videos funktionieren, private und nicht gelistete nicht. Es gelten die Regeln von Google: YouTube-Videos sind bei der Gemini-API eine Vorschau-Funktion, verbrauchen viele Tokens, und die kostenlose Stufe hat ein Tageslimit für Video (derzeit 8 Stunden). Gesendet wird an Google nur die einfache Video-Adresse (aus der 11-stelligen Video-ID gebaut, Playlists, Zeitmarken und Tracking-Parameter deines Links entfallen) und die Anweisung an die KI. Die KI bekommt keine Werkzeuge, ihre Antwort gilt als nicht vertrauenswürdig und wird nur als Entwurf angezeigt. Klappt es nicht (z. B. Limit erreicht), die Beschreibung des Videos kopieren und unter *Text oder Bild* einfügen. **Hinweis zur Stabilität:** Für die Übergabe des Links nutzt die Integration das interne Client-Objekt der Google-Integration, das keine öffentliche Schnittstelle von Home Assistant ist. Ein Update kann das stören, dann meldet die Karte, dass Gemini für Videos nicht verfügbar ist, der Rest der Bibliothek bleibt unberührt.
+
 **Text oder Bild:** Unter *Text oder Bild* einen Rezepttext einfügen, ein Foto oder einen Screenshot wählen, oder beides, und *Rezept lesen* tippen. Eine KI liest es, das Rezept öffnet sich zum Prüfen im Bearbeiten-Formular und wird erst mit *Speichern* abgelegt. Eine KI kann sich bei Mengen und Schritten irren, deshalb bitte prüfen. Das Rezept bleibt in der Sprache der Quelle. Gesendet werden nur dein Text und das Bild an den Anbieter hinter der gewählten AI-Task-Entität. Das Bild wird vorher im Browser verkleinert (längste Seite 1600 px, Metadaten wie der Aufnahmeort fallen weg), nur zum Lesen kurz gespeichert und danach gelöscht. Es wird nicht zum Foto des Rezepts. Die KI bekommt keine Werkzeuge und keinen Zugriff auf Home Assistant, ihre Antwort gilt als nicht vertrauenswürdig (gekürzt, HTML unschädlich gemacht) und wird nur als Entwurf angezeigt. Zur Übergabe des Bildes legt die Integration eine Medienquelle *Recipe Library* an, die im Medienbrowser als leerer Ordner erscheint.
 
-**KI-Einstellungen:** Der KI-Import nutzt die AI-Task-Funktion von Home Assistant statt eines festen Anbieters. Unter *Einstellungen > Geräte & Dienste > Recipe Library > Konfigurieren* lässt sich pro Aufgabe (Webseiten und Text, Bilder und Screenshots, Videos) eine AI-Task-Entität wählen, zum Beispiel ein Anbieter für Videos und ein anderer für Bilder. Ein leeres Feld nutzt die bevorzugte AI-Task-Entität von Home Assistant. Das Formular lässt sich jederzeit erneut öffnen und ändern, ein Neustart ist nicht nötig. Der Import von Webseiten mit strukturierten Daten braucht keine KI. *Webseiten und Text* liest eingefügten Text und Seiten ohne strukturierte Daten, *Bilder und Screenshots* liest Bilder. *Videos* wird gespeichert, aber noch nicht verwendet (für den späteren YouTube-Import). Beim KI-Import werden die Inhalte (Text, Seitentext, Bild) an den Anbieter hinter der gewählten Entität gesendet.
+**KI-Einstellungen:** Der KI-Import nutzt die AI-Task-Funktion von Home Assistant statt eines festen Anbieters. Unter *Einstellungen > Geräte & Dienste > Recipe Library > Konfigurieren* lässt sich pro Aufgabe (Webseiten und Text, Bilder und Screenshots, Videos) eine AI-Task-Entität wählen, zum Beispiel ein Anbieter für Videos und ein anderer für Bilder. Ein leeres Feld nutzt die bevorzugte AI-Task-Entität von Home Assistant. Das Formular lässt sich jederzeit erneut öffnen und ändern, ein Neustart ist nicht nötig. Der Import von Webseiten mit strukturierten Daten braucht keine KI. *Webseiten und Text* liest eingefügten Text und Seiten ohne strukturierte Daten, *Bilder und Screenshots* liest Bilder. *Videos* wird für YouTube-Links verwendet und muss eine Entität der Google-Integration sein. Beim KI-Import werden die Inhalte (Text, Seitentext, Bild) an den Anbieter hinter der gewählten Entität gesendet.
 
 **Fotos:** Im Bearbeiten-Formular lässt sich ein Foto wählen (am Handy Kamera oder Galerie). Es wird schon im Browser verkleinert und neu kodiert, dabei verschwinden Metadaten wie der Aufnahmeort. Achtung: Fotos werden unter einer zufälligen, nicht erratbaren URL **ohne Anmeldung** ausgeliefert (ein Bild-Tag im Browser kann die Home-Assistant-Anmeldung nicht mitsenden, wie bei der Bild-Funktion von Home Assistant selbst). Wer die genaue URL kennt, kann dieses eine Foto öffnen. Bitte keine privaten Bilder hochladen. Löscht man das Foto oder das Rezept, wird die Datei gelöscht.
 
