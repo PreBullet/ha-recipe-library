@@ -70,7 +70,7 @@ def _default_model() -> str:
     return str(RECOMMENDED_CHAT_MODEL)
 
 
-def _gemini(hass: HomeAssistant) -> tuple[Any, str]:
+def gemini_client(hass: HomeAssistant) -> tuple[Any, str]:
     """Return ``(models interface of the client, model name)`` of the entity.
 
     The entity of the job *Videos* (or the preferred one of Home Assistant)
@@ -107,14 +107,19 @@ def _classify(err: Exception) -> Exception:
     return AiFailedError("the AI could not read the video")
 
 
-async def async_read_video(hass: HomeAssistant, video_id: str) -> dict[str, Any]:
+async def async_read_video(
+    hass: HomeAssistant, video_id: str, description: str = ""
+) -> dict[str, Any]:
     """Let Gemini watch a YouTube video and return the recipe as a draft.
 
-    Nothing is saved. Raises ``LibraryError`` subclasses with codes for the
-    card: ``ai_video_unavailable``, ``ai_rate_limited``, ``video_failed``,
-    ``ai_timeout``, ``ai_failed`` and ``no_recipe``.
+    The description of the video, if there is one, goes along as text: Gemini
+    only gets picture and sound of a video, and many cooks list the amounts
+    only in the description. Nothing is saved. Raises ``LibraryError``
+    subclasses with codes for the card: ``ai_video_unavailable``,
+    ``ai_rate_limited``, ``video_failed``, ``ai_timeout``, ``ai_failed`` and
+    ``no_recipe``.
     """
-    models, model = _gemini(hass)
+    models, model = gemini_client(hass)
     url = canonical_url(video_id)
     # The video comes first, the text after it, as Google recommends.
     contents = [
@@ -122,7 +127,7 @@ async def async_read_video(hass: HomeAssistant, video_id: str) -> dict[str, Any]
             "role": "user",
             "parts": [
                 {"file_data": {"file_uri": url}},
-                {"text": build_instructions(KIND_VIDEO)},
+                {"text": build_instructions(KIND_VIDEO, description)},
             ],
         }
     ]

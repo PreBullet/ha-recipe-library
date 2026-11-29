@@ -154,6 +154,19 @@ def build_instructions(kind: str, text: str = "") -> str:
             "Read the recipe from what is said and shown in it, including text "
             "on the screen."
         )
+        if text.strip():
+            intro += (
+                "\nThe description of the video follows. Cooking videos often "
+                "list the ingredients with their amounts only there, so use it "
+                "together with the video: take the amounts from the description "
+                "when the video does not state them.\n" + _quoted(text.strip())
+            )
+        else:
+            intro += (
+                "\nThe video has a description on YouTube as well. If you can "
+                "see it, use it too: it often lists the ingredients with their "
+                "amounts."
+            )
         return f"{intro}\n\n{_RULES}\n\n{_json_shape()}"
     if kind == KIND_IMAGE:
         intro = (

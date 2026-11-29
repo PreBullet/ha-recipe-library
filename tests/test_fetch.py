@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
+from yarl import URL
 
 from custom_components.recipe_library import fetch as fetch_module
 from custom_components.recipe_library.fetch import (
@@ -276,6 +277,53 @@ async def test_cookies_are_not_kept(make_site: Callable[..., Any]) -> None:
     await fetch_page(site.url("/second"))
 
     assert "Cookie" not in site.requests[1].headers
+
+
+async def test_a_given_cookie_is_sent_to_its_domain(
+    make_site: Callable[..., Any],
+) -> None:
+    site = await make_site({"/": html_page()})
+
+    await fetch_page(site.url("/"), cookie=("127.0.0.1", "SOCS=CAI"))
+
+    assert site.requests[0].headers["Cookie"] == "SOCS=CAI"
+
+
+async def test_a_given_cookie_is_not_sent_to_other_domains(
+    make_site: Callable[..., Any],
+) -> None:
+    site = await make_site({"/": html_page()})
+
+    await fetch_page(site.url("/"), cookie=("example.com", "SOCS=CAI"))
+    await fetch_page(site.url("/"), cookie=("1.0.0.1", "SOCS=CAI"))
+
+    assert all("Cookie" not in request.headers for request in site.requests)
+
+
+@pytest.mark.parametrize(
+    ("address", "sent"),
+    [
+        ("https://youtube.com/watch", True),
+        ("https://www.youtube.com/watch", True),
+        ("https://consent.youtube.com/ml", True),
+        ("https://youtube.com.example.com/watch", False),
+        ("https://notyoutube.com/watch", False),
+        ("https://www.notyoutube.com/watch", False),
+        ("https://example.com/youtube.com", False),
+        ("http://203.0.113.5/", False),
+    ],
+)
+def test_the_cookie_is_only_meant_for_its_domain_and_subdomains(
+    address: str, sent: bool
+) -> None:
+    # Checked for each address on the way, so also after a redirect.
+    headers = fetch_module._cookie_header(URL(address), ("youtube.com", "SOCS=CAI"))
+
+    assert headers == ({"Cookie": "SOCS=CAI"} if sent else {})
+
+
+def test_without_a_cookie_there_is_no_header() -> None:
+    assert fetch_module._cookie_header(URL("https://youtube.com/"), None) == {}
 
 
 async def test_follows_redirects_and_reports_the_final_address(

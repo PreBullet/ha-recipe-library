@@ -3,7 +3,9 @@
 import pytest
 
 from custom_components.recipe_library.video import (
+    MAX_DESCRIPTION,
     canonical_url,
+    description_from_page,
     thumbnail_urls,
     youtube_id,
 )
@@ -89,3 +91,98 @@ def test_the_thumbnail_comes_from_youtube_the_large_one_first() -> None:
         f"https://i.ytimg.com/vi/{ID}/maxresdefault.jpg",
         f"https://i.ytimg.com/vi/{ID}/hqdefault.jpg",
     ]
+
+
+# -- the description of a video, read from its watch page
+
+
+def page(details: str, video_id: str = ID, before: str = "", after: str = "") -> str:
+    """A watch page: a player response with the details of one video."""
+    return (
+        "<html><head><title>x</title></head><body>"
+        f"{before}<script>var ytInitialPlayerResponse = "
+        f'{{"playabilityStatus":{{"status":"OK"}},"videoDetails":{{"videoId":"{video_id}",'
+        f'"title":"Pasta","lengthSeconds":"60","keywords":["a","b"],'
+        f'"channelId":"UC1","isOwnerViewingPageVideo":false,{details},'
+        f'"isCrawlable":true,"thumbnail":{{"thumbnails":[]}}}}}};</script>{after}'
+        "</body></html>"
+    )
+
+
+def test_the_description_is_read_from_the_page() -> None:
+    html = page('"shortDescription":"Zutaten:\\n200 g Mehl\\n2 Eier"')
+
+    assert description_from_page(html, ID) == "Zutaten:\n200 g Mehl\n2 Eier"
+
+
+def test_escapes_in_the_description_are_decoded() -> None:
+    escaped = 'Salz \\u0026 Pfeffer, \\"frisch\\", 1\\/2 TL \\ud83c\\udf5d'
+    html = page(f'"shortDescription":"{escaped}"')
+
+    assert (
+        description_from_page(html, ID) == 'Salz & Pfeffer, "frisch", 1/2 TL \U0001f35d'
+    )
+
+
+def test_line_breaks_are_made_uniform_and_controls_are_dropped() -> None:
+    html = page('"shortDescription":"a\\r\\nb\\rc\\u0000d\\u0007e\\tf"')
+
+    assert description_from_page(html, ID) == "a\nb\ncde\tf"
+
+
+def test_the_description_is_trimmed_and_cut() -> None:
+    long = "x" * (MAX_DESCRIPTION + 500)
+    html = page(f'"shortDescription":"  \\n{long}\\n  "')
+
+    assert description_from_page(html, ID) == "x" * MAX_DESCRIPTION
+
+
+def test_a_page_with_other_spacing_still_works() -> None:
+    html = (
+        '<script>{"videoDetails" : { "videoId" : "' + ID + '", "title": "x", '
+        '"shortDescription" : "Mehl" }}</script>'
+    )
+
+    assert description_from_page(html, ID) == "Mehl"
+
+
+def test_only_the_details_of_this_video_count() -> None:
+    other = page('"shortDescription":"Not this one"', video_id="aaaaaaaaaaa")
+
+    assert description_from_page(other, ID) == ""
+
+
+def test_a_description_elsewhere_on_the_page_is_not_taken() -> None:
+    # A related video with a description of its own, before and after.
+    stray = '{"videoDetails":{"videoId":"bbbbbbbbbbb","shortDescription":"Stray"}}'
+    html = page('"shortDescription":"Mine"', before=stray, after=stray)
+
+    assert description_from_page(html, ID) == "Mine"
+
+
+def test_the_description_has_to_follow_the_details() -> None:
+    far = " " * 40000
+    html = (
+        '<script>{"videoDetails":{"videoId":"'
+        + ID
+        + '"'
+        + far
+        + ',"shortDescription":"too far away"}}</script>'
+    )
+
+    assert description_from_page(html, ID) == ""
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "",
+        "<html><body>Before you continue to YouTube</body></html>",
+        page('"title2":"no description here"'),
+        page('"shortDescription":""'),
+        page('"shortDescription":"   "'),
+        page('"shortDescription":"broken \\u12"'),
+    ],
+)
+def test_a_page_without_a_usable_description_gives_nothing(html: str) -> None:
+    assert description_from_page(html, ID) == ""

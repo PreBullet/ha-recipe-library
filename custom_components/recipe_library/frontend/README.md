@@ -30,7 +30,10 @@ Notes for changes:
   YouTube links go through the same command (`isVideoLink` only decides the busy
   label, the sparkle icon, the note under the field and the wording of the error
   messages; the server recognises the link itself). The draft then has `ai: true`
-  and the video thumbnail as its stored photo.
+  and the video thumbnail as its stored photo. If `description_issue` is set (the
+  description of the video could not be loaded) the edit form shows a second note
+  with the fallback (copy the description into Text or photo). The card never
+  sends `description_issue` back to `recipe/save`.
   The draft's photo is already stored on the server, so leaving the form or the
   add view (also while it still loads) releases it with `image/discard`. If the
   draft has no photo, `image_issue` tells the form which hint to show.

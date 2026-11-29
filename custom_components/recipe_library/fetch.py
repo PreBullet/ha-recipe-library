@@ -196,8 +196,13 @@ async def fetch(
     language: str | None = None,
     timeout: float | None = None,
     referer: str | None = None,
+    cookie: tuple[str, str] | None = None,
 ) -> Fetched:
     """Download an address and return the answer.
+
+    ``cookie`` is ``(domain, "name=value")``: a fixed cookie that is only sent
+    to that domain and its subdomains, also after a redirect. Nothing the
+    server sets is kept.
 
     Raises ``InvalidUrlError``, ``BlockedUrlError``, ``PageTooLargeError`` or
     ``FetchError`` (with codes the card can show).
@@ -224,7 +229,11 @@ async def fetch(
             cookie_jar=aiohttp.DummyCookieJar(),
         ) as session:
             for _ in range(MAX_REDIRECTS + 1):
-                async with session.get(current, allow_redirects=False) as response:
+                async with session.get(
+                    current,
+                    allow_redirects=False,
+                    headers=_cookie_header(current, cookie),
+                ) as response:
                     if response.status in _REDIRECTS:
                         location = response.headers.get("Location")
                         if not location:
@@ -237,6 +246,16 @@ async def fetch(
         raise FetchError("too many redirects")
     except (aiohttp.ClientError, TimeoutError, ValueError, UnicodeError) as err:
         raise FetchError("the address could not be loaded") from err
+
+
+def _cookie_header(url: URL, cookie: tuple[str, str] | None) -> dict[str, str]:
+    """Return the ``Cookie`` header for an address, if the cookie is meant for it."""
+    if cookie is None or not (host := url.host):
+        return {}
+    domain, value = cookie
+    if host == domain or host.endswith(f".{domain}"):
+        return {"Cookie": value}
+    return {}
 
 
 async def _read(response: aiohttp.ClientResponse, url: URL, max_bytes: int) -> Fetched:
@@ -267,10 +286,21 @@ def decode_html(body: bytes, charset: str | None) -> str:
     return body.decode("utf-8", errors="replace")
 
 
-async def fetch_page(url: str, language: str | None = None) -> tuple[str, str]:
+async def fetch_page(
+    url: str,
+    language: str | None = None,
+    *,
+    timeout: float | None = None,
+    cookie: tuple[str, str] | None = None,
+) -> tuple[str, str]:
     """Download a web page and return ``(text, final address)``."""
     answer = await fetch(
-        url, accept=HTML_ACCEPT, max_bytes=MAX_PAGE_BYTES, language=language
+        url,
+        accept=HTML_ACCEPT,
+        max_bytes=MAX_PAGE_BYTES,
+        language=language,
+        timeout=timeout,
+        cookie=cookie,
     )
     if answer.mime not in _HTML_TYPES:
         raise NotHtmlError("the address does not lead to a web page")
