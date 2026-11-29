@@ -22,13 +22,21 @@ Notes for changes:
   from `hass.hassUrl` and only for names that match the stored file name
   pattern.
 - Add view: the **+** button opens it (view `add`) with the ways to add a recipe:
-  Link (the import, the default), Text or photo (disabled until the AI import
-  exists) and Manual (opens the empty form with `_startEdit(null)`).
+  Link (the import, the default), Text or photo (the AI import) and Manual
+  (opens the empty form with `_startEdit(null)`). The ways are locked while an
+  import runs.
 - Import: the add view sends the address with `recipe_library/import/url` and
   opens the returned draft in the edit form with `_startEdit(draft, { imported: true })`.
   The draft's photo is already stored on the server, so leaving the form or the
   add view (also while it still loads) releases it with `image/discard`. If the
   draft has no photo, `image_issue` tells the form which hint to show.
+- AI import (Text or photo): a chosen picture is shrunk on a canvas (longest
+  side 1600 px, JPEG, EXIF dropped), uploaded with `image/upload` and passed with
+  the text to `recipe_library/import/text`. The picture is only read, so it is
+  always released with `image/discard` afterwards (also on errors and when the
+  view is left meanwhile) and never becomes the photo of the draft. A draft with
+  `ai: true` shows the note that an AI read it. The card never sends `ai` or
+  `image_issue` back to `recipe/save`.
 - The card talks to the integration through the WebSocket commands in
   `../ws_api.py`. A change is announced to subscribers before the answer to the
   request arrives, so the data is already current when a request returns.

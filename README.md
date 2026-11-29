@@ -1,14 +1,15 @@
 # ha-recipe-library
 
-Simple recipe library for Home Assistant: enter recipes, organise them with your own categories and browse them in a dashboard card. Recipes can be imported from web pages. AI-assisted import for YouTube, social media, screenshots and photos is planned (see the [roadmap](#roadmap)).
+Simple recipe library for Home Assistant: enter recipes, organise them with your own categories and browse them in a dashboard card. Recipes can be imported from web pages, and read by an AI from pasted text, screenshots and photos. Import from YouTube and social media is planned (see the [roadmap](#roadmap)).
 
-> **Status: v0.4.1.** Storage, manual entry, photos, categories, search, filter, edit/delete, the dashboard card and the [import from web pages](#import-from-a-web-page) with structured recipe data work. **AI-based import (pages without structured data, text, screenshots, YouTube) is not available yet.** The [AI settings](#ai-settings) for it can already be filled in.
+> **Status: v0.5.0.** Storage, manual entry, photos, categories, search, filter, edit/delete, the dashboard card, the [import from web pages](#import-from-a-web-page) and the [import from text or a photo](#import-from-text-or-a-photo) with an AI work. **Import from videos (YouTube, TikTok, Instagram) is not available yet.** The AI import needs an AI provider in Home Assistant, see [AI settings](#ai-settings).
 
 ## What it is
 
 A small, focused library for recipes you want to keep:
 
-- **Import from a web page**: paste a link, check the recipe and save it. No AI needed for the many sites that publish structured recipe data.
+- **Import from a web page**: paste a link, check the recipe and save it. No AI needed for the many sites that publish structured recipe data; other pages are read by an AI if you have set one up.
+- **Import from text or a photo**: paste a recipe, or choose a screenshot or a photo of a cookbook page, and an AI reads it. You always check the result before it is saved.
 - **Add recipes by hand**: title, an optional photo, time, servings, ingredients (one per line), instructions (one step per paragraph), notes and a source link or note.
 - **Browse** them in a library card on your dashboard, with search and filtering by category.
 - **Organise** with categories (tags) you define yourself, for example *Pasta*, *Sauces & marinades*, *Braised dishes*. A recipe can have several. Renaming a category updates every recipe and filter that uses it.
@@ -62,7 +63,7 @@ The card is available in English and German and uses your Home Assistant languag
 
 ## Using the library
 
-- **Add**: tap **+**. The next screen offers the ways to add a recipe: **Link** (import from a web page, see [Import from a web page](#import-from-a-web-page)), **Manual** (the empty form, only the title is required) and **Text or photo**, which is marked *Soon* and arrives with the AI import.
+- **Add**: tap **+**. The next screen offers the ways to add a recipe: **Link** (import from a web page, see [Import from a web page](#import-from-a-web-page)), **Manual** (the empty form, only the title is required) and **Text or photo** (an AI reads a pasted text, a screenshot or a photo, see [Import from text or a photo](#import-from-text-or-a-photo)).
 - **Photo**: in the edit form tap **Choose photo** (on a phone this offers the camera or the gallery). The photo is shrunk in your browser before it is uploaded, so large camera pictures are fine. Use **Change photo** or **Remove photo** later. Recipes without a photo show a neutral placeholder.
 - **Filter**: tap one or more category chips. A recipe has to match **all** selected categories. **All** clears the filter.
 - **Search**: finds text in the title, ingredients, notes and category names, together with the selected filters.
@@ -81,9 +82,9 @@ Tile and field backgrounds are derived from the text and card colours, the accen
 
 - **Other cards or custom integrations: none.** No HACS frontend card, no `card-mod`, no extra dashboard resource.
 - **Home Assistant components:** `frontend`, `http` and `websocket_api`. They are part of every standard installation and are set up automatically.
-- **AI provider (optional, only for the coming AI import):** an integration that offers an AI Task entity, for example OpenAI, Google Gemini, Anthropic or Ollama. The library itself, photos and categories do not need it. See [AI settings](#ai-settings).
+- **AI provider (optional, only for the AI import):** an integration that offers an AI Task entity, for example OpenAI, Google Gemini, Anthropic or Ollama. For pictures the entity has to accept attachments. The library itself, photos, categories and the import of pages with structured recipe data do not need it. See [AI settings](#ai-settings).
 - **Python packages:** none.
-- **Network access:** only when you import: Home Assistant then loads the web page you entered (and its photo). Nothing else is contacted, and there is no telemetry. See [Import from a web page](#import-from-a-web-page).
+- **Network access:** only when you import: Home Assistant then loads the web page you entered (and its photo). If an AI reads something, that content goes to the provider of the AI Task entity you chose, see [AI settings](#ai-settings). Nothing else is contacted, and there is no telemetry. See [Import from a web page](#import-from-a-web-page).
 - **Home Assistant version:** 2025.8 or newer. Tested with 2026.2.
 
 ## Import from a web page
@@ -94,11 +95,13 @@ What is taken over: the title, the time (total time, or preparation plus cooking
 
 **The photo.** It is taken from the recipe data of the page, and if that does not work out, from the preview picture of the page (the `og:image` that sites name for sharing). Up to four addresses are tried one after the other, within 20 seconds in total, and the picture is requested like a browser would do it, with the site of the page as origin (only its host name, never the path), because some picture servers only answer then. If there is still no photo, the edit form says why (no photo on the page, too large, could not be loaded) and you can choose a photo yourself.
 
-**How it works.** Most recipe sites describe their recipes in a structured way for search engines (schema.org `Recipe` data in a `<script type="application/ld+json">` block). The import reads exactly that. **No AI is used**, so no provider is needed and nothing leaves your Home Assistant except the request for the page.
+**How it works.** Most recipe sites describe their recipes in a structured way for search engines (schema.org `Recipe` data in a `<script type="application/ld+json">` block). The import reads exactly that. For such pages **no AI is used**, so no provider is needed and nothing leaves your Home Assistant except the request for the page.
+
+**Pages without structured data.** If a page has no such data, the import falls back to an AI, **if one is available** (an AI Task entity chosen in the [AI settings](#ai-settings), or the preferred one of Home Assistant). Then the visible text of the page (without scripts, menus and footer, at most 30,000 characters) is sent to the provider behind that entity, and the result opens in the edit form with a note that an AI read it. The photo is looked for on the page like for any other import. If no AI is available you get the message that no recipe was found, and nothing is sent anywhere. Pages with hardly any text of their own (for example because they only show the recipe after JavaScript has run) are not sent either.
 
 **What does not work (yet):**
 
-- Pages without structured recipe data, pages that only show the recipe after JavaScript has run, and pages that block automated access. You get a message; the AI-based import for such pages is planned.
+- Pages that only show the recipe after JavaScript has run, and pages that block automated access. You get a message. Copying the text of the page, or a screenshot of it, into **Text or photo** works for those.
 - Pages that only use the older microdata format.
 - Photos that are not JPEG, PNG or WebP (for example AVIF), or larger than 2 MB. The recipe is imported without a photo then and the form tells you.
 - Pages in your own network (see below).
@@ -114,9 +117,23 @@ A recipe site that runs on a device in your own network can therefore not be imp
 
 **Photos from the web** are stored as they were downloaded. Like all photos they are served at a random, unguessable address (see [Access, data and privacy](#access-data-and-privacy)) and they are removed when the draft is cancelled or the recipe is deleted. The shrinking and metadata removal of the browser only applies to photos you choose yourself.
 
+## Import from text or a photo
+
+Tap **+**, choose **Text or photo**, then paste the recipe text, choose a photo or a screenshot, or both, and tap **Read recipe**. An AI reads it and the recipe opens in the edit form, marked as read by an AI. **Nothing is saved until you press Save.** An AI can misread amounts, units and steps, so please check the draft.
+
+Typical uses: a caption copied from social media, a recipe from a messaging app, a screenshot of a recipe, a photo of a cookbook page or a handwritten card. With both text and a picture, the text is passed on as a note to the picture, for example *page 12, serves four*.
+
+- **Language:** the recipe stays in the language of the source and is not translated.
+- **What is sent:** your text and the picture, nothing else, to the provider behind the AI Task entity for this job (see [AI settings](#ai-settings)). Pictures are shrunk in your browser first (longest side 1600 px, JPEG, at most about 1.8 MB) and the camera and location metadata is removed.
+- **Limits:** texts up to 30,000 characters, one picture per import, 2 minutes for the AI to answer.
+- **The picture is only read.** It is not the photo of the recipe. It is stored for the moment the AI reads it and removed right after, also if the reading fails or you leave the screen. Choose a photo for the recipe in the edit form as usual.
+- **The AI only reads.** It gets no tools and no access to your Home Assistant, only the task to fill in a few fields. Its answer is treated as untrusted: it is shortened to the limits of the library, HTML in it is made harmless, and it is only ever shown as a draft. The text you import can contain instructions aimed at an AI. The AI is told to ignore them, but no AI is perfectly resistant, which is another reason why nothing is saved without your check.
+- **Messages:** the card tells you if no AI is available, if the chosen entity cannot read pictures, if the AI took too long or failed, and if no recipe was found. The Home Assistant log has the details of a failure.
+- **Media browser:** to hand the picture to the AI, the integration registers a media source called *Recipe Library*. It appears in the media browser as an empty folder. Pictures are not listed there, and only pictures stored by the library can be resolved through it.
+
 ## AI settings
 
-The planned AI import does not use a fixed AI provider. It uses Home Assistant's [AI Task](https://www.home-assistant.io/integrations/ai_task/), so you decide which provider does which job. You could, for example, let one provider read videos and another one read images.
+The AI import does not use a fixed AI provider. It uses Home Assistant's [AI Task](https://www.home-assistant.io/integrations/ai_task/), so you decide which provider does which job. You could, for example, let one provider read videos and another one read images.
 
 Open **Settings > Devices & services > Recipe Library > Configure** and choose an AI Task entity per job:
 
@@ -129,8 +146,9 @@ Open **Settings > Devices & services > Recipe Library > Configure** and choose a
 - **Empty field:** the preferred AI Task entity of Home Assistant is used (Settings > System > AI).
 - **Change it any time:** open the form again. The choice is read when an import runs, so no restart or reload is needed.
 - **Requirements:** entities for images and videos have to accept attachments, and whether a provider understands video at all depends on the provider. The list shows every AI Task entity, an entity that cannot do a job is reported when it is used.
-- **Not active yet:** the import from web pages with structured data does not use AI. The choice is saved and will be used by the AI import (pages without structured data, pasted text, screenshots, videos) once it is released.
-- **Privacy:** an AI import will send the imported content (page text, image or video) to the provider behind the entity you chose. The integration itself contacts nothing else.
+- **Where it is used:** *Websites and text* reads pasted text and pages without structured data, *Images and screenshots* reads pictures. *Videos* is saved but not used yet, it is for the YouTube import that comes later. A web page with structured recipe data never uses AI.
+- **Without a choice:** if no AI Task entity is chosen and Home Assistant has no preferred one, nothing is sent and the card says that no AI is available.
+- **Privacy:** an AI import sends the imported content (text, page text or picture) to the provider behind the entity you chose. If you use a cloud provider, that is your own account and its terms. The integration itself contacts nothing else.
 
 ## Access, data and privacy
 
@@ -157,15 +175,16 @@ For other cards or scripts. All commands need an authenticated Home Assistant We
 | `recipe_library/tag/delete`      | `tag_id`                                                                                     | `{affected: <number of recipes>}`       |
 | `recipe_library/image/upload`    | `data` (base64 of a JPEG, PNG or WebP, at most 2 MB)                                          | `{image: <file name>}`, to be used in `recipe/save` |
 | `recipe_library/image/discard`   | `image` (file name)                                                                          | Deletes an uploaded photo that no recipe uses |
-| `recipe_library/import/url`      | `url` (address of a web page)                                                                | A draft `{title, time, servings, ingredients, steps, notes, source, image, image_issue}`. Nothing is saved; `image` is a stored photo that no recipe uses yet, so use it in `recipe/save` or release it with `image/discard`. `image_issue` is empty if there is a photo, otherwise `not_found`, `too_large` or `download_failed`; leave it out when you save the draft |
+| `recipe_library/import/url`      | `url` (address of a web page)                                                                | A draft `{title, time, servings, ingredients, steps, notes, source, image, image_issue, ai}`. Nothing is saved; `image` is a stored photo that no recipe uses yet, so use it in `recipe/save` or release it with `image/discard`. `image_issue` is empty if there is a photo, otherwise `not_found`, `too_large` or `download_failed`. `ai` is `true` if an AI read the page. Leave `image_issue` and `ai` out when you save the draft |
+| `recipe_library/import/text`     | `text` (up to 30,000 characters, may be empty), `image` (file name from `image/upload`, may be empty; at least one of the two) | A draft like above, always with `image: ""`, `image_issue: ""` and `ai: true`. The AI only reads the picture: it is not the photo of the draft, and you should release it with `image/discard` afterwards |
 
-A recipe's `image` field holds a file name; the photo itself is at `/api/recipe_library/image/<file name>`. Errors use the codes `invalid_format`, `not_found`, `name_exists`, `limit_reached` and `image_too_large`, and for the import `invalid_url`, `blocked_url`, `fetch_failed`, `page_too_large`, `not_html` and `no_recipe`.
+A recipe's `image` field holds a file name; the photo itself is at `/api/recipe_library/image/<file name>`. Errors use the codes `invalid_format`, `not_found`, `name_exists`, `limit_reached` and `image_too_large`, for the import `invalid_url`, `blocked_url`, `fetch_failed`, `page_too_large`, `not_html` and `no_recipe`, and for the AI `ai_unavailable` (no AI Task entity), `ai_no_attachments` (the entity cannot read pictures), `ai_timeout` and `ai_failed`.
 
 ## Roadmap
 
 1. **Library**: storage, manual entry with photo, categories (create, rename, delete), search and filter, edit and delete, dashboard card. *Done.*
-2. **Website import** from structured recipe data, no AI. *Done (this version).*
-3. **AI import** through the AI Task entities from the AI settings: pages without structured data, pasted text, screenshots and cookbook photos.
+2. **Website import** from structured recipe data, no AI. *Done.*
+3. **AI import** through the AI Task entities from the AI settings: pages without structured data, pasted text, screenshots and cookbook photos. *Done (this version).*
 4. **YouTube import**: uses the AI Task entity chosen for videos. How a video reaches the AI, and which providers can read video, is decided with that stage.
 5. **TikTok and Instagram**: best effort, because downloading these videos is often blocked. Text and image import (pasted caption, screenshot, cookbook photo) is the reliable fallback and also works for any other source.
 
@@ -178,7 +197,10 @@ custom_components/recipe_library/
   storage.py         persistence in Home Assistant storage
   importer.py        reads a recipe from schema.org data of a page (no Home Assistant imports)
   fetch.py           safe download of pages and photos, only public addresses (no Home Assistant imports)
-  web_import.py      puts the import together: download, read, store the photo
+  web_import.py      puts the import together: download, read (with the AI as fallback), store the photo
+  ai_recipe.py       what the AI is asked and how its answer becomes a draft (no Home Assistant imports)
+  ai_import.py       runs the AI Task for text, pictures and page text
+  media_source.py    hands a stored picture to AI Task as an attachment
   images.py          photo checks and files (no Home Assistant imports)
   views.py           HTTP view that serves the photos
   ws_api.py          WebSocket commands used by the card
@@ -213,7 +235,7 @@ This integration was created with the help of AI ("vibe coding"): the code, the 
 
 ## Kurzfassung auf Deutsch
 
-Eine schlanke Rezept-Bibliothek für Home Assistant. Rezepte lassen sich von Hand anlegen (auf Wunsch mit Foto), mit eigenen Kategorien organisieren und über eine Karte im Dashboard durchsuchen und filtern. Mehrere Kategorien pro Rezept sind möglich, eine Umbenennung wirkt sofort in allen Rezepten und Filtern. Jedes Rezept bleibt jederzeit bearbeitbar und löschbar. Rezepte lassen sich von Webseiten importieren. Der KI-gestützte Import (Seiten ohne strukturierte Daten, Text, Screenshots, YouTube, Social Media) folgt in den nächsten Stufen.
+Eine schlanke Rezept-Bibliothek für Home Assistant. Rezepte lassen sich von Hand anlegen (auf Wunsch mit Foto), mit eigenen Kategorien organisieren und über eine Karte im Dashboard durchsuchen und filtern. Mehrere Kategorien pro Rezept sind möglich, eine Umbenennung wirkt sofort in allen Rezepten und Filtern. Jedes Rezept bleibt jederzeit bearbeitbar und löschbar. Rezepte lassen sich von Webseiten importieren, außerdem liest eine KI auf Wunsch Rezepte aus eingefügtem Text, Screenshots und Fotos. Der Import aus Videos (YouTube, Social Media) folgt in der nächsten Stufe.
 
 Bewusst nicht enthalten: Essensplaner, Einkaufslisten, Zeitstrahl, Zutaten-Datenbank und eine eigene Benutzerverwaltung. Zutaten sind einfache Textzeilen im Rezept. Jeder angemeldete Home-Assistant-Benutzer kann die Bibliothek nutzen.
 
@@ -221,13 +243,15 @@ Bewusst nicht enthalten: Essensplaner, Einkaufslisten, Zeitstrahl, Zutaten-Daten
 
 **Design:** Die Karte nutzt ausschließlich Theme-Variablen von Home Assistant und passt sich dem aktiven Theme (hell, dunkel, eigene Themes) automatisch an.
 
-**Abhängigkeiten:** keine zu anderen Karten oder Integrationen, keine Python-Pakete, Netzwerkzugriff nur beim Import (die eingegebene Webseite und ihr Foto). Voraussetzung sind nur die Home-Assistant-Bordmittel `frontend`, `http` und `websocket_api`. Nur für den kommenden KI-Import wird optional ein KI-Anbieter mit AI-Task-Entität gebraucht (z. B. OpenAI, Google Gemini, Anthropic oder Ollama).
+**Abhängigkeiten:** keine zu anderen Karten oder Integrationen, keine Python-Pakete, Netzwerkzugriff nur beim Import (die eingegebene Webseite und ihr Foto). Voraussetzung sind nur die Home-Assistant-Bordmittel `frontend`, `http` und `websocket_api`. Nur für den KI-Import wird optional ein KI-Anbieter mit AI-Task-Entität gebraucht (z. B. OpenAI, Google Gemini, Anthropic oder Ollama). Für Bilder muss die Entität Anhänge annehmen.
 
-**Rezept hinzufügen:** Das Plus öffnet die Auswahl *Link* (Import von einer Webseite), *Manuell* (leeres Formular) und *Text oder Bild* (als *Bald* markiert, kommt mit dem KI-Import).
+**Rezept hinzufügen:** Das Plus öffnet die Auswahl *Link* (Import von einer Webseite), *Manuell* (leeres Formular) und *Text oder Bild* (eine KI liest einen eingefügten Text, einen Screenshot oder ein Foto).
 
-**Import von Webseiten:** Unter *Link* die Adresse einfügen (der Knopf im Feld fügt aus der Zwischenablage ein, wo der Browser das erlaubt). Das Rezept öffnet sich zum Prüfen im Bearbeiten-Formular und wird erst mit *Speichern* abgelegt. Gelesen werden die strukturierten Rezeptdaten (schema.org, JSON-LD), die die meisten Rezeptseiten für Suchmaschinen bereitstellen. Es wird **keine KI** benötigt. Nicht unterstützt: Seiten ohne solche Daten, Seiten die das Rezept erst per JavaScript anzeigen oder automatische Abrufe blockieren, und Seiten im eigenen Netzwerk. Zum Schutz lädt der Home-Assistant-Server nur öffentliche Webseiten (nur http/https auf den Standardports, keine Adressen im eigenen Netzwerk oder von Home Assistant selbst, auch nicht über Weiterleitungen oder Hostnamen, Größen- und Zeitlimits). Das Foto der Seite wird mit übernommen, sofern es JPEG, PNG oder WebP bis 2 MB ist. Es wird aus den Rezeptdaten gelesen, ersatzweise aus dem Vorschaubild der Seite (`og:image`). Fehlt es trotzdem, nennt das Formular den Grund, und das Foto lässt sich selbst wählen.
+**Import von Webseiten:** Unter *Link* die Adresse einfügen (der Knopf im Feld fügt aus der Zwischenablage ein, wo der Browser das erlaubt). Das Rezept öffnet sich zum Prüfen im Bearbeiten-Formular und wird erst mit *Speichern* abgelegt. Gelesen werden die strukturierten Rezeptdaten (schema.org, JSON-LD), die die meisten Rezeptseiten für Suchmaschinen bereitstellen. Dafür wird **keine KI** benötigt. Hat eine Seite keine solchen Daten, liest sie eine KI, **sofern eine verfügbar ist** (gewählte oder bevorzugte AI-Task-Entität). Dann wird der sichtbare Text der Seite (höchstens 30.000 Zeichen) an deren Anbieter gesendet. Ohne verfügbare KI wird nichts gesendet, es kommt die Meldung, dass kein Rezept gefunden wurde. Nicht unterstützt: Seiten die das Rezept erst per JavaScript anzeigen oder automatische Abrufe blockieren, und Seiten im eigenen Netzwerk. Zum Schutz lädt der Home-Assistant-Server nur öffentliche Webseiten (nur http/https auf den Standardports, keine Adressen im eigenen Netzwerk oder von Home Assistant selbst, auch nicht über Weiterleitungen oder Hostnamen, Größen- und Zeitlimits). Das Foto der Seite wird mit übernommen, sofern es JPEG, PNG oder WebP bis 2 MB ist. Es wird aus den Rezeptdaten gelesen, ersatzweise aus dem Vorschaubild der Seite (`og:image`). Fehlt es trotzdem, nennt das Formular den Grund, und das Foto lässt sich selbst wählen.
 
-**KI-Einstellungen:** Der geplante KI-Import nutzt die AI-Task-Funktion von Home Assistant statt eines festen Anbieters. Unter *Einstellungen > Geräte & Dienste > Recipe Library > Konfigurieren* lässt sich pro Aufgabe (Webseiten und Text, Bilder und Screenshots, Videos) eine AI-Task-Entität wählen, zum Beispiel ein Anbieter für Videos und ein anderer für Bilder. Ein leeres Feld nutzt die bevorzugte AI-Task-Entität von Home Assistant. Das Formular lässt sich jederzeit erneut öffnen und ändern, ein Neustart ist nicht nötig. Der Import von Webseiten mit strukturierten Daten braucht keine KI. Die Auswahl wird gespeichert und vom KI-Import verwendet, sobald er erscheint. Beim KI-Import werden die Inhalte (Seitentext, Bild, Video) an den Anbieter hinter der gewählten Entität gesendet.
+**Text oder Bild:** Unter *Text oder Bild* einen Rezepttext einfügen, ein Foto oder einen Screenshot wählen, oder beides, und *Rezept lesen* tippen. Eine KI liest es, das Rezept öffnet sich zum Prüfen im Bearbeiten-Formular und wird erst mit *Speichern* abgelegt. Eine KI kann sich bei Mengen und Schritten irren, deshalb bitte prüfen. Das Rezept bleibt in der Sprache der Quelle. Gesendet werden nur dein Text und das Bild an den Anbieter hinter der gewählten AI-Task-Entität. Das Bild wird vorher im Browser verkleinert (längste Seite 1600 px, Metadaten wie der Aufnahmeort fallen weg), nur zum Lesen kurz gespeichert und danach gelöscht. Es wird nicht zum Foto des Rezepts. Die KI bekommt keine Werkzeuge und keinen Zugriff auf Home Assistant, ihre Antwort gilt als nicht vertrauenswürdig (gekürzt, HTML unschädlich gemacht) und wird nur als Entwurf angezeigt. Zur Übergabe des Bildes legt die Integration eine Medienquelle *Recipe Library* an, die im Medienbrowser als leerer Ordner erscheint.
+
+**KI-Einstellungen:** Der KI-Import nutzt die AI-Task-Funktion von Home Assistant statt eines festen Anbieters. Unter *Einstellungen > Geräte & Dienste > Recipe Library > Konfigurieren* lässt sich pro Aufgabe (Webseiten und Text, Bilder und Screenshots, Videos) eine AI-Task-Entität wählen, zum Beispiel ein Anbieter für Videos und ein anderer für Bilder. Ein leeres Feld nutzt die bevorzugte AI-Task-Entität von Home Assistant. Das Formular lässt sich jederzeit erneut öffnen und ändern, ein Neustart ist nicht nötig. Der Import von Webseiten mit strukturierten Daten braucht keine KI. *Webseiten und Text* liest eingefügten Text und Seiten ohne strukturierte Daten, *Bilder und Screenshots* liest Bilder. *Videos* wird gespeichert, aber noch nicht verwendet (für den späteren YouTube-Import). Beim KI-Import werden die Inhalte (Text, Seitentext, Bild) an den Anbieter hinter der gewählten Entität gesendet.
 
 **Fotos:** Im Bearbeiten-Formular lässt sich ein Foto wählen (am Handy Kamera oder Galerie). Es wird schon im Browser verkleinert und neu kodiert, dabei verschwinden Metadaten wie der Aufnahmeort. Achtung: Fotos werden unter einer zufälligen, nicht erratbaren URL **ohne Anmeldung** ausgeliefert (ein Bild-Tag im Browser kann die Home-Assistant-Anmeldung nicht mitsenden, wie bei der Bild-Funktion von Home Assistant selbst). Wer die genaue URL kennt, kann dieses eine Foto öffnen. Bitte keine privaten Bilder hochladen. Löscht man das Foto oder das Rezept, wird die Datei gelöscht.
 

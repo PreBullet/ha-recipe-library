@@ -350,6 +350,18 @@ def _picture_urls(
     return urls
 
 
+def page_picture_urls(page: str, page_url: str) -> list[str]:
+    """Return the preview pictures a page names, as absolute addresses."""
+    urls: list[str] = []
+    for candidate in _page_pictures(page):
+        absolute = _absolute_url(candidate, page_url)
+        if absolute and absolute not in urls:
+            urls.append(absolute)
+            if len(urls) >= _MAX_PAGE_PICTURES:
+                break
+    return urls
+
+
 def _draft(
     recipe: dict[str, Any],
     page_url: str,
