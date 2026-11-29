@@ -8,8 +8,10 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
+from .ai_import import async_read_recipe
+from .ai_recipe import KIND_PAGE, MIN_PAGE_TEXT, AiUnavailableError, page_to_text
 from .fetch import PageTooLargeError, fetch_image, fetch_page
-from .importer import parse_recipe
+from .importer import NoRecipeError, page_picture_urls, parse_recipe
 from .library import LibraryError
 from .storage import RecipeStore
 
@@ -29,20 +31,48 @@ async def async_import_url(
 ) -> dict[str, Any]:
     """Return a recipe draft for a web page.
 
-    The draft has the fields of a recipe (without tags) plus ``image_issue``,
-    which says why there is no picture (see the constants above). The picture
-    is stored like an upload that is not saved yet: the card either saves it
-    with the recipe or discards it, and a leftover is removed after 24 hours.
-    Raises ``LibraryError`` with a code the card can show.
+    The recipe is read from the structured data of the page. A page without it
+    is read by an AI Task entity instead, if one can be used. The draft has the
+    fields of a recipe (without tags), ``ai`` (whether an AI read it) and
+    ``image_issue``, which says why there is no picture (see the constants
+    above). The picture is stored like an upload that is not saved yet: the
+    card either saves it with the recipe or discards it, and a leftover is
+    removed after 24 hours. Raises ``LibraryError`` with a code the card can
+    show.
     """
     language = hass.config.language
     text, page_url = await fetch_page(url, language)
-    draft = await hass.async_add_executor_job(parse_recipe, text, page_url)
-    image_urls = draft.pop("image_urls")
+    try:
+        draft = await hass.async_add_executor_job(parse_recipe, text, page_url)
+        draft["ai"] = False
+        image_urls = draft.pop("image_urls")
+    except NoRecipeError as no_recipe:
+        draft, image_urls = await _async_read_with_ai(hass, text, page_url, no_recipe)
     draft["image"], draft["image_issue"] = await _async_store_picture(
         hass, store, image_urls, page_url, language
     )
     return draft
+
+
+async def _async_read_with_ai(
+    hass: HomeAssistant, page: str, page_url: str, no_recipe: NoRecipeError
+) -> tuple[dict[str, Any], list[str]]:
+    """Read a page without structured data with an AI: ``(draft, pictures)``.
+
+    Without a usable AI the page simply has no recipe for us, which is what
+    ``no_recipe`` says.
+    """
+    page_text = await hass.async_add_executor_job(page_to_text, page)
+    if len(page_text) < MIN_PAGE_TEXT:
+        raise no_recipe
+    try:
+        draft = await async_read_recipe(
+            hass, kind=KIND_PAGE, text=page_text, source=page_url
+        )
+    except AiUnavailableError:
+        raise no_recipe from None
+    pictures = await hass.async_add_executor_job(page_picture_urls, page, page_url)
+    return draft, pictures
 
 
 async def _async_store_picture(

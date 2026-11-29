@@ -20,6 +20,9 @@ const IMAGE_URL = "/api/recipe_library/image/";
 const IMAGE_NAME = /^[0-9a-f]{32}\.(jpg|png|webp)$/;
 const PHOTO_MAX_EDGE = 960; // longest side in pixels after shrinking
 const PHOTO_MAX_BYTES = 1500000; // stay far below the server limit of 2 MB
+const AI_IMAGE_MAX_EDGE = 1600; // a picture the AI has to read needs more detail
+const AI_IMAGE_MAX_BYTES = 1800000;
+const AI_TEXT_MAX = 30000; // the server accepts this many characters
 
 /* ------------------------------------------------------------------ i18n */
 
@@ -103,8 +106,6 @@ const STRINGS = {
     modeLink: "Link",
     modeText: "Text or photo",
     modeManual: "Manual",
-    soon: "Soon",
-    soonHint: "Importing from text or a photo follows with the AI import.",
     pasteLink: "Paste from clipboard",
     errClipboard: "The clipboard could not be read. Paste the link into the field.",
     imgNotFound: "No photo was found on the page. You can add one yourself.",
@@ -117,15 +118,35 @@ const STRINGS = {
     importGo: "Import",
     importing: "Loading…",
     importNote:
-      "This works with pages that describe their recipe in a structured way, which most recipe sites do. The photo is imported too, if it is available.",
+      "Pages that describe their recipe in a structured way, which most recipe sites do, are read directly. Other pages are read by an AI if one is set up, and then the text of the page is sent to its provider. The photo is imported too, if it is available.",
     importedHint: "Imported from the web. Please check the recipe before you save it.",
+    aiHint: "Read by an AI. AI can make mistakes: please check the amounts and steps before you save.",
+    fImportText: "Recipe text",
+    phImportText: "Paste the recipe here, for example a caption, a copied web page or your own notes",
+    fImportPicture: "Photo or screenshot (optional)",
+    pickPicture: "Choose photo or screenshot",
+    removePicture: "Remove",
+    importTextIntro:
+      "Paste a recipe as text, add a photo or a screenshot of it, or both. An AI reads it. You can check and change the recipe before it is saved.",
+    importAiNote:
+      "The text and the picture are sent to the AI provider behind the AI Task entity you chose in the settings of Recipe Library (or the preferred one of Home Assistant).",
+    readGo: "Read recipe",
+    reading: "Reading …",
+    errNothingToRead: "Enter a text or choose a picture first.",
+    errAiUnavailable:
+      "No AI is available. Set up an AI provider in Home Assistant and choose its AI Task entity in the settings of Recipe Library, or set a preferred one under Settings > System > AI.",
+    errAiNoAttachments:
+      "The AI Task entity for pictures cannot read pictures. Choose another one in the settings of Recipe Library.",
+    errAiTimeout: "The AI took too long. Try again, with less text or a smaller picture.",
+    errAiFailed: "The AI could not read the recipe. Try again. The Home Assistant log has details.",
+    errNoRecipeText: "No recipe was found in the text or the picture.",
     errImportUrl: "That is not a valid web address.",
     errImportBlocked: "This address cannot be used. Only public web pages can be imported.",
     errImportFetch: "The page could not be loaded. It may be unavailable or block automatic access.",
     errImportLarge: "The page is too large to import.",
     errImportNotHtml: "This address does not lead to a web page.",
     errImportNoRecipe:
-      "No recipe was found on this page. For now only pages with structured recipe data can be imported.",
+      "No recipe was found on this page. Pages without structured recipe data can be read by an AI: set one up in the settings of Recipe Library.",
   },
   de: {
     title: "Rezepte",
@@ -206,8 +227,6 @@ const STRINGS = {
     modeLink: "Link",
     modeText: "Text oder Bild",
     modeManual: "Manuell",
-    soon: "Bald",
-    soonHint: "Der Import aus Text oder Bild folgt mit dem KI-Import.",
     pasteLink: "Aus der Zwischenablage einfügen",
     errClipboard: "Die Zwischenablage konnte nicht gelesen werden. Füge den Link direkt ins Feld ein.",
     imgNotFound: "Auf der Seite wurde kein Foto gefunden. Du kannst selbst eines hinzufügen.",
@@ -220,15 +239,35 @@ const STRINGS = {
     importGo: "Importieren",
     importing: "Lädt …",
     importNote:
-      "Das funktioniert bei Seiten, die ihr Rezept strukturiert beschreiben, was die meisten Rezeptseiten tun. Das Foto wird mit übernommen, sofern es verfügbar ist.",
+      "Seiten, die ihr Rezept strukturiert beschreiben, was die meisten Rezeptseiten tun, werden direkt gelesen. Andere Seiten liest eine KI, falls eine eingerichtet ist, und dann wird der Text der Seite an deren Anbieter gesendet. Das Foto wird mit übernommen, sofern es verfügbar ist.",
     importedHint: "Aus dem Web importiert. Bitte das Rezept vor dem Speichern prüfen.",
+    aiHint: "Von einer KI gelesen. KI kann sich irren: bitte Mengen und Schritte vor dem Speichern prüfen.",
+    fImportText: "Rezepttext",
+    phImportText: "Rezept hier einfügen, zum Beispiel eine Beschreibung, eine kopierte Webseite oder eigene Notizen",
+    fImportPicture: "Foto oder Screenshot (optional)",
+    pickPicture: "Foto oder Screenshot wählen",
+    removePicture: "Entfernen",
+    importTextIntro:
+      "Füge ein Rezept als Text ein, ergänze ein Foto oder einen Screenshot davon, oder beides. Eine KI liest es. Das Rezept lässt sich prüfen und ändern, bevor es gespeichert wird.",
+    importAiNote:
+      "Text und Bild werden an den KI-Anbieter hinter der AI-Task-Entität gesendet, die du in den Einstellungen von Recipe Library gewählt hast (oder an die bevorzugte von Home Assistant).",
+    readGo: "Rezept lesen",
+    reading: "Liest …",
+    errNothingToRead: "Gib zuerst einen Text ein oder wähle ein Bild.",
+    errAiUnavailable:
+      "Es ist keine KI verfügbar. Richte in Home Assistant einen KI-Anbieter ein und wähle seine AI-Task-Entität in den Einstellungen von Recipe Library, oder lege unter Einstellungen > System > KI eine bevorzugte fest.",
+    errAiNoAttachments:
+      "Die AI-Task-Entität für Bilder kann keine Bilder lesen. Wähle in den Einstellungen von Recipe Library eine andere.",
+    errAiTimeout: "Die KI hat zu lange gebraucht. Versuche es erneut, mit weniger Text oder einem kleineren Bild.",
+    errAiFailed: "Die KI konnte das Rezept nicht lesen. Versuche es erneut. Das Home-Assistant-Protokoll nennt Details.",
+    errNoRecipeText: "Im Text oder im Bild wurde kein Rezept gefunden.",
     errImportUrl: "Das ist keine gültige Webadresse.",
     errImportBlocked: "Diese Adresse kann nicht verwendet werden. Es lassen sich nur öffentliche Webseiten importieren.",
     errImportFetch: "Die Seite konnte nicht geladen werden. Sie ist vielleicht nicht erreichbar oder blockiert automatische Abrufe.",
     errImportLarge: "Die Seite ist zu groß für den Import.",
     errImportNotHtml: "Diese Adresse führt nicht zu einer Webseite.",
     errImportNoRecipe:
-      "Auf dieser Seite wurde kein Rezept gefunden. Bisher lassen sich nur Seiten mit strukturierten Rezeptdaten importieren.",
+      "Auf dieser Seite wurde kein Rezept gefunden. Seiten ohne strukturierte Rezeptdaten kann eine KI lesen: richte eine in den Einstellungen von Recipe Library ein.",
   },
 };
 
@@ -249,6 +288,9 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   dish: '<path d="M3 13h18a9 9 0 0 1-18 0z"/><path d="M12 4v3M8.5 5.5 9.5 8M15.5 5.5 14.5 8"/>',
   download: '<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>',
+  sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+  image:
+    '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
   paste: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/>',
 };
 
@@ -336,7 +378,7 @@ function blobToBase64(blob) {
  * several MB; this keeps uploads small and drops all EXIF data (such as the
  * location) because the picture is redrawn on a canvas.
  */
-async function shrinkImage(file) {
+async function shrinkImage(file, maxEdge = PHOTO_MAX_EDGE, maxBytes = PHOTO_MAX_BYTES) {
   let bitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -344,7 +386,7 @@ async function shrinkImage(file) {
     bitmap = await createImageBitmap(file); // older browsers
   }
   try {
-    let edge = PHOTO_MAX_EDGE;
+    let edge = maxEdge;
     let quality = 0.82;
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
@@ -359,7 +401,7 @@ async function shrinkImage(file) {
       context.drawImage(bitmap, 0, 0, width, height);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
       if (!blob) throw new Error("encoding failed");
-      if (blob.size <= PHOTO_MAX_BYTES) return blobToBase64(blob);
+      if (blob.size <= maxBytes) return blobToBase64(blob);
       edge = Math.round(edge * 0.75);
       quality = Math.max(0.5, quality - 0.1);
     }
@@ -432,7 +474,9 @@ textarea.field { padding: 12px 16px; line-height: 24px; resize: vertical; min-he
 }
 .chip[aria-pressed="true"] { background: var(--rl-accent); color: var(--rl-on-accent); font-weight: 500; padding-left: 14px; }
 .chip[disabled] { opacity: 0.6; cursor: default; }
-.badge { padding: 0 8px; border: 1px solid var(--rl-line); border-radius: 999px; font-size: 11px; line-height: 16px; color: var(--rl-muted); }
+.picked { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 6px 6px 14px; border-radius: 16px; background: var(--rl-surface); }
+.picked svg { flex: none; color: var(--rl-muted); }
+.picked-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .input-wrap { position: relative; margin-top: 8px; }
 .input-wrap .field { padding-right: 56px; }
 .input-btn { position: absolute; right: 2px; top: 2px; background: transparent; }
@@ -635,7 +679,7 @@ class RecipeLibraryCard extends HTMLElement {
     return this._t(n === 1 ? "recipes_one" : "recipes_other", { n });
   }
 
-  _errorText(err) {
+  _errorText(err, context = "link") {
     switch (err?.code) {
       case "invalid_format":
         return this._t("errInvalid");
@@ -656,7 +700,15 @@ class RecipeLibraryCard extends HTMLElement {
       case "not_html":
         return this._t("errImportNotHtml");
       case "no_recipe":
-        return this._t("errImportNoRecipe");
+        return this._t(context === "text" ? "errNoRecipeText" : "errImportNoRecipe");
+      case "ai_unavailable":
+        return this._t("errAiUnavailable");
+      case "ai_no_attachments":
+        return this._t("errAiNoAttachments");
+      case "ai_timeout":
+        return this._t("errAiTimeout");
+      case "ai_failed":
+        return this._t("errAiFailed");
       default:
         return this._t("errGeneric");
     }
@@ -1157,7 +1209,7 @@ class RecipeLibraryCard extends HTMLElement {
   /* ---- add view: choose how to add a recipe ---- */
 
   _startAdd() {
-    this._add = { url: "", busy: false, error: null };
+    this._add = { mode: "link", url: "", text: "", picture: null, busy: false, error: null };
     this._go({ name: "add" });
   }
 
@@ -1167,6 +1219,7 @@ class RecipeLibraryCard extends HTMLElement {
       this._view = { name: "library" };
       return this._buildLibrary();
     }
+    const text = s.mode === "text";
     this._addEls = {
       input: h("input", {
         class: "field",
@@ -1190,11 +1243,109 @@ class RecipeLibraryCard extends HTMLElement {
           }
         },
       }),
+      text: h("textarea", {
+        class: "field",
+        id: "rl-import-text",
+        rows: 8,
+        value: s.text,
+        maxlength: AI_TEXT_MAX,
+        placeholder: this._t("phImportText"),
+        "data-focus-key": "rl-import-text",
+        autocomplete: "off",
+        onInput: (event) => {
+          s.text = event.target.value;
+        },
+      }),
+      picture: h("div", { class: "picture-field" }),
+      file: h("input", {
+        type: "file",
+        accept: "image/*",
+        hidden: true,
+        onChange: (event) => {
+          const file = event.target.files?.[0];
+          event.target.value = ""; // allow choosing the same file again
+          if (!file) return;
+          s.picture = { file };
+          s.error = null;
+          this._refreshAdd();
+        },
+      }),
       error: h("div", { class: "error", role: "alert" }),
-      go: h("button", { class: "btn primary", type: "button", onClick: () => this._runImport() }),
+      go: h("button", {
+        class: "btn primary",
+        type: "button",
+        onClick: () => (text ? this._runAiImport() : this._runImport()),
+      }),
     };
     const els = this._addEls;
+    els.chips = [];
     const canPaste = typeof navigator.clipboard?.readText === "function";
+    const mode = (name, label) => {
+      const chip = h(
+        "button",
+        {
+          class: "chip",
+          type: "button",
+          "aria-pressed": String(s.mode === name),
+          "data-focus-key": `mode-${name}`,
+          disabled: s.busy,
+          onClick: () => {
+            s.mode = name;
+            s.error = null;
+            this._render();
+          },
+        },
+        s.mode === name ? icon("check", 18, 2.4) : null,
+        label,
+      );
+      els.chips.push(chip);
+      return chip;
+    };
+    const linkForm = [
+      h("label", { class: "flabel", for: "rl-import-url" }, this._t("importUrl")),
+      h(
+        "div",
+        { class: "input-wrap" },
+        els.input,
+        canPaste
+          ? h(
+              "button",
+              {
+                class: "icon-btn input-btn",
+                type: "button",
+                "aria-label": this._t("pasteLink"),
+                onClick: () => this._pasteLink(),
+              },
+              icon("paste", 20),
+            )
+          : null,
+      ),
+      els.error,
+      h("div", { class: "info inline" }, icon("info", 20), this._t("importIntro")),
+      h("div", { class: "info inline" }, icon("info", 20), this._t("importNote")),
+    ];
+    const textForm = [
+      h("label", { class: "flabel", for: "rl-import-text" }, this._t("fImportText")),
+      els.text,
+      h("div", { class: "flabel", id: "rl-picture-label" }, this._t("fImportPicture")),
+      els.picture,
+      els.file,
+      els.error,
+      h("div", { class: "info inline" }, icon("info", 20), this._t("importTextIntro")),
+      h("div", { class: "info inline" }, icon("info", 20), this._t("importAiNote")),
+    ];
+    const manual = h(
+      "button",
+      {
+        class: "chip",
+        type: "button",
+        "aria-pressed": "false",
+        disabled: s.busy,
+        onClick: () => this._startEdit(null),
+      },
+      this._t("modeManual"),
+    );
+    els.chips.push(manual);
     const nodes = [
       h(
         "div",
@@ -1205,44 +1356,11 @@ class RecipeLibraryCard extends HTMLElement {
       h(
         "div",
         { class: "chips", role: "group", "aria-label": this._t("modesLabel") },
-        h("button", { class: "chip", type: "button", "aria-pressed": "true" }, icon("check", 18, 2.4), this._t("modeLink")),
-        h(
-          "button",
-          { class: "chip", type: "button", disabled: true, "aria-pressed": "false", title: this._t("soonHint") },
-          this._t("modeText"),
-          h("span", { class: "badge" }, this._t("soon")),
-        ),
-        h(
-          "button",
-          { class: "chip", type: "button", "aria-pressed": "false", onClick: () => this._startEdit(null) },
-          this._t("modeManual"),
-        ),
+        mode("link", this._t("modeLink")),
+        mode("text", this._t("modeText")),
+        manual,
       ),
-      h(
-        "div",
-        { class: "scroll", "data-scroll": "" },
-        h("label", { class: "flabel", for: "rl-import-url" }, this._t("importUrl")),
-        h(
-          "div",
-          { class: "input-wrap" },
-          els.input,
-          canPaste
-            ? h(
-                "button",
-                {
-                  class: "icon-btn input-btn",
-                  type: "button",
-                  "aria-label": this._t("pasteLink"),
-                  onClick: () => this._pasteLink(),
-                },
-                icon("paste", 20),
-              )
-            : null,
-        ),
-        els.error,
-        h("div", { class: "info inline" }, icon("info", 20), this._t("importIntro")),
-        h("div", { class: "info inline" }, icon("info", 20), this._t("importNote")),
-      ),
+      h("div", { class: "scroll", "data-scroll": "" }, ...(text ? textForm : linkForm)),
       h(
         "div",
         { class: "bar" },
@@ -1258,10 +1376,62 @@ class RecipeLibraryCard extends HTMLElement {
     const s = this._add;
     const els = this._addEls;
     if (!s || !els || this._view.name !== "add") return;
+    const text = s.mode === "text";
     els.error.textContent = s.error || "";
     els.input.disabled = s.busy;
+    els.text.disabled = s.busy;
     els.go.disabled = s.busy;
-    els.go.replaceChildren(icon("download", 20, 2.2), s.busy ? this._t("importing") : this._t("importGo"));
+    for (const chip of els.chips) chip.disabled = s.busy;
+    els.go.replaceChildren(
+      icon(text ? "sparkle" : "download", 20, 2.2),
+      text
+        ? s.busy
+          ? this._t("reading")
+          : this._t("readGo")
+        : s.busy
+          ? this._t("importing")
+          : this._t("importGo"),
+    );
+    if (!text) return;
+    const picked = s.picture
+      ? h(
+          "div",
+          { class: "picked" },
+          icon("image", 22),
+          h("span", { class: "picked-name" }, s.picture.file.name || this._t("fImportPicture")),
+          h(
+            "button",
+            {
+              class: "btn",
+              type: "button",
+              disabled: s.busy,
+              "data-focus-key": "picture-remove",
+              onClick: () => {
+                s.picture = null;
+                this._refreshAdd();
+              },
+            },
+            this._t("removePicture"),
+          ),
+        )
+      : h(
+          "div",
+          { class: "photo-actions" },
+          h(
+            "button",
+            {
+              class: "btn",
+              type: "button",
+              disabled: s.busy,
+              "data-focus-key": "picture-choose",
+              "aria-describedby": "rl-picture-label",
+              onClick: () => els.file.click(),
+            },
+            icon("image", 20),
+            this._t("pickPicture"),
+          ),
+        );
+    this._swap(els.picture, [picked]);
   }
 
   async _pasteLink() {
@@ -1313,6 +1483,60 @@ class RecipeLibraryCard extends HTMLElement {
     this._startEdit(draft, { imported: true });
   }
 
+  async _runAiImport() {
+    const s = this._add;
+    if (!s || s.busy) return;
+    const text = s.text.trim();
+    if (!text && !s.picture) {
+      s.error = this._t("errNothingToRead");
+      this._refreshAdd();
+      this._addEls.text.focus();
+      return;
+    }
+    const token = ++this._importToken;
+    s.busy = true;
+    s.error = null;
+    this._refreshAdd();
+    let uploaded = "";
+    let draft = null;
+    let failure = null;
+    try {
+      if (s.picture) {
+        let data;
+        try {
+          data = await shrinkImage(s.picture.file, AI_IMAGE_MAX_EDGE, AI_IMAGE_MAX_BYTES);
+        } catch (_err) {
+          failure = this._t("errPhoto"); // not an image, or one this browser cannot read
+        }
+        if (data) {
+          try {
+            uploaded = (await this._hass.callWS({ type: `${WS}/image/upload`, data })).image;
+          } catch (err) {
+            failure = err?.code === "image_too_large" ? this._t("errTooLarge") : this._errorText(err, "text");
+          }
+        }
+      }
+      if (!failure) {
+        try {
+          draft = await this._hass.callWS({ type: `${WS}/import/text`, text, image: uploaded });
+        } catch (err) {
+          failure = this._errorText(err, "text");
+        }
+      }
+    } finally {
+      // The picture was only read: it never becomes the photo of the recipe.
+      if (uploaded) this._discardPhoto(uploaded);
+    }
+    if (token !== this._importToken) return; // the view was left meanwhile
+    if (failure) {
+      s.busy = false;
+      s.error = failure;
+      this._refreshAdd();
+      return;
+    }
+    this._startEdit(draft, { imported: true });
+  }
+
   /* ---- edit view ---- */
 
   _startEdit(recipe, { imported = false } = {}) {
@@ -1320,6 +1544,7 @@ class RecipeLibraryCard extends HTMLElement {
     this._draft = {
       id: saved ? recipe.id : null,
       imported,
+      ai: imported && Boolean(recipe?.ai),
       title: recipe?.title ?? "",
       time: recipe?.time ?? "",
       servings: recipe?.servings ?? "",
@@ -1403,7 +1628,9 @@ class RecipeLibraryCard extends HTMLElement {
       h(
         "div",
         { class: "scroll", "data-scroll": "" },
-        d.imported ? h("div", { class: "info inline" }, icon("info", 20), this._t("importedHint")) : null,
+        d.imported
+          ? h("div", { class: "info inline" }, icon("info", 20), this._t(d.ai ? "aiHint" : "importedHint"))
+          : null,
         this._textField("title", this._t("fTitle")),
         h("div", { class: "flabel", id: "rl-photo-label" }, this._t("fPhoto")),
         els.photo,

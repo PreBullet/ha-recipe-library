@@ -17,6 +17,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
+from .ai_import import async_import_text
 from .const import DOMAIN, SIGNAL_CHANGED
 from .images import decode_upload
 from .library import LibraryError, NotFoundError, check_image_name
@@ -73,6 +74,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_image_upload,
         ws_image_discard,
         ws_import_url,
+        ws_import_text,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -282,6 +284,35 @@ async def ws_import_url(
     try:
         async with store.import_slots:
             draft = await async_import_url(hass, store, msg["url"])
+    except LibraryError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    connection.send_result(msg["id"], draft)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/import/text",
+        vol.Optional("text", default=""): cv.string,
+        vol.Optional("image", default=""): cv.string,
+    }
+)
+@websocket_api.async_response
+async def ws_import_text(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Read a recipe from pasted text and/or an uploaded picture with an AI.
+
+    ``image`` is a file name from ``image/upload``. The picture is only read:
+    it does not become the photo of the recipe, and releasing it with
+    ``image/discard`` afterwards is up to the caller. The answer is a draft,
+    nothing is saved.
+    """
+    if (store := _store_or_error(hass, connection, msg)) is None:
+        return
+    try:
+        async with store.import_slots:
+            draft = await async_import_text(hass, store, msg["text"], msg["image"])
     except LibraryError as err:
         connection.send_error(msg["id"], err.code, str(err))
         return

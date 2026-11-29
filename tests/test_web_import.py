@@ -95,6 +95,7 @@ async def test_import_returns_a_draft_with_its_picture(
         "notes": "Quick and simple.",
         "source": site.url("/recipe"),
         "image_issue": "",
+        "ai": False,
     }
     assert (image_dir / image).read_bytes() == JPEG
 
@@ -123,7 +124,7 @@ async def test_the_draft_can_be_saved_like_any_recipe(
     client = await hass_ws_client(hass)
     draft = (await import_url(client, site.url("/recipe")))["result"]
 
-    fields = {k: v for k, v in draft.items() if k != "image_issue"}
+    fields = {k: v for k, v in draft.items() if k not in ("image_issue", "ai")}
 
     saved = await call(client, "recipe/save", tags=[], **fields)
 
