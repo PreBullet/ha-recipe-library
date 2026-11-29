@@ -1,4 +1,4 @@
-"""Import a recipe draft from a web page (structured data, no AI)."""
+"""Import a recipe draft from a web page or a YouTube video."""
 
 from __future__ import annotations
 
@@ -10,10 +10,12 @@ from homeassistant.core import HomeAssistant
 
 from .ai_import import async_read_recipe
 from .ai_recipe import KIND_PAGE, MIN_PAGE_TEXT, AiUnavailableError, page_to_text
+from .ai_video import async_read_video
 from .fetch import PageTooLargeError, fetch_image, fetch_page
 from .importer import NoRecipeError, page_picture_urls, parse_recipe
 from .library import LibraryError
 from .storage import RecipeStore
+from .video import canonical_url, thumbnail_urls, youtube_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -29,10 +31,12 @@ PICTURE_BUDGET = 20  # seconds for all picture attempts together
 async def async_import_url(
     hass: HomeAssistant, store: RecipeStore, url: str
 ) -> dict[str, Any]:
-    """Return a recipe draft for a web page.
+    """Return a recipe draft for a web page or a YouTube video.
 
     The recipe is read from the structured data of the page. A page without it
-    is read by an AI Task entity instead, if one can be used. The draft has the
+    is read by an AI Task entity instead, if one can be used. A YouTube link
+    is watched by Gemini (see ``ai_video``) and its thumbnail becomes the
+    picture. The draft has the
     fields of a recipe (without tags), ``ai`` (whether an AI read it) and
     ``image_issue``, which says why there is no picture (see the constants
     above). The picture is stored like an upload that is not saved yet: the
@@ -41,6 +45,12 @@ async def async_import_url(
     show.
     """
     language = hass.config.language
+    if video_id := youtube_id(url):
+        draft = await async_read_video(hass, video_id)
+        draft["image"], draft["image_issue"] = await _async_store_picture(
+            hass, store, thumbnail_urls(video_id), canonical_url(video_id), language
+        )
+        return draft
     text, page_url = await fetch_page(url, language)
     try:
         draft = await hass.async_add_executor_job(parse_recipe, text, page_url)

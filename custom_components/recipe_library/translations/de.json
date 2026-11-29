@@ -23,7 +23,7 @@
         "data_description": {
           "ai_text": "Liest Rezepte aus Webseiten und eingefügtem Text. Benötigt eine Entität, die Daten erzeugen kann.",
           "ai_image": "Liest Rezepte aus Screenshots und Fotos, zum Beispiel von einer Kochbuchseite. Benötigt eine Entität, die Anhänge akzeptiert.",
-          "ai_video": "Liest Rezepte aus Videos. Benötigt eine Entität, die Anhänge akzeptiert; ob sie Video versteht, hängt vom Anbieter ab."
+          "ai_video": "Liest YouTube-Links: Gemini schaut das Video selbst an, es wird nichts heruntergeladen. Funktioniert nur mit einer AI-Task-Entität der Integration Google Generative AI (Gemini)."
         }
       }
     }

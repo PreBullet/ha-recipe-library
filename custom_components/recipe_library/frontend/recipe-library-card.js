@@ -119,6 +119,8 @@ const STRINGS = {
     importing: "Loading…",
     importNote:
       "Pages that describe their recipe in a structured way, which most recipe sites do, are read directly. Other pages are read by an AI if one is set up, and then the text of the page is sent to its provider. The photo is imported too, if it is available.",
+    importVideoNote:
+      "YouTube links are watched by Google Gemini, which has to be set up for Videos in the settings of Recipe Library. Only the link is sent to Google, which loads the video itself. This can take a minute.",
     importedHint: "Imported from the web. Please check the recipe before you save it.",
     aiHint: "Read by an AI. AI can make mistakes: please check the amounts and steps before you save.",
     fImportText: "Recipe text",
@@ -140,6 +142,14 @@ const STRINGS = {
     errAiTimeout: "The AI took too long. Try again, with less text or a smaller picture.",
     errAiFailed: "The AI could not read the recipe. Try again. The Home Assistant log has details.",
     errNoRecipeText: "No recipe was found in the text or the picture.",
+    errNoRecipeVideo:
+      "No recipe was found in the video. If the recipe is in the description, copy it and paste it under Text or photo.",
+    errAiVideoUnavailable:
+      "YouTube videos are read by Google Gemini. Set up the Google Generative AI integration and choose its AI Task entity for Videos in the settings of Recipe Library.",
+    errAiRateLimited:
+      "The limit of the AI provider is reached. Wait a moment and try again, or try a shorter video.",
+    errVideoFailed:
+      "Gemini could not read the video. Only public videos work, and very long videos may be too much. You can copy the description and paste it under Text or photo.",
     errImportUrl: "That is not a valid web address.",
     errImportBlocked: "This address cannot be used. Only public web pages can be imported.",
     errImportFetch: "The page could not be loaded. It may be unavailable or block automatic access.",
@@ -240,6 +250,8 @@ const STRINGS = {
     importing: "Lädt …",
     importNote:
       "Seiten, die ihr Rezept strukturiert beschreiben, was die meisten Rezeptseiten tun, werden direkt gelesen. Andere Seiten liest eine KI, falls eine eingerichtet ist, und dann wird der Text der Seite an deren Anbieter gesendet. Das Foto wird mit übernommen, sofern es verfügbar ist.",
+    importVideoNote:
+      "YouTube-Links schaut Google Gemini an, das unter Videos in den Einstellungen von Recipe Library eingerichtet sein muss. Nur der Link wird an Google gesendet, Google lädt das Video selbst. Das kann eine Minute dauern.",
     importedHint: "Aus dem Web importiert. Bitte das Rezept vor dem Speichern prüfen.",
     aiHint: "Von einer KI gelesen. KI kann sich irren: bitte Mengen und Schritte vor dem Speichern prüfen.",
     fImportText: "Rezepttext",
@@ -261,6 +273,14 @@ const STRINGS = {
     errAiTimeout: "Die KI hat zu lange gebraucht. Versuche es erneut, mit weniger Text oder einem kleineren Bild.",
     errAiFailed: "Die KI konnte das Rezept nicht lesen. Versuche es erneut. Das Home-Assistant-Protokoll nennt Details.",
     errNoRecipeText: "Im Text oder im Bild wurde kein Rezept gefunden.",
+    errNoRecipeVideo:
+      "Im Video wurde kein Rezept gefunden. Steht das Rezept in der Beschreibung, kopiere sie und füge sie unter Text oder Bild ein.",
+    errAiVideoUnavailable:
+      "YouTube-Videos liest Google Gemini. Richte die Integration Google Generative AI ein und wähle ihre AI-Task-Entität unter Videos in den Einstellungen von Recipe Library.",
+    errAiRateLimited:
+      "Das Limit des KI-Anbieters ist erreicht. Warte einen Moment und versuche es erneut, oder nimm ein kürzeres Video.",
+    errVideoFailed:
+      "Gemini konnte das Video nicht lesen. Es funktionieren nur öffentliche Videos, und sehr lange Videos sind womöglich zu viel. Du kannst die Beschreibung kopieren und unter Text oder Bild einfügen.",
     errImportUrl: "Das ist keine gültige Webadresse.",
     errImportBlocked: "Diese Adresse kann nicht verwendet werden. Es lassen sich nur öffentliche Webseiten importieren.",
     errImportFetch: "Die Seite konnte nicht geladen werden. Sie ist vielleicht nicht erreichbar oder blockiert automatische Abrufe.",
@@ -349,6 +369,17 @@ function safeUrl(text) {
     return url.protocol === "http:" || url.protocol === "https:" ? url : null;
   } catch (_err) {
     return null;
+  }
+}
+
+// Only used to word hints and messages. The server decides what is a video.
+const VIDEO_HOSTS = /^(?:(?:www|m|music)\.)?youtube(?:-nocookie)?\.com$|^youtu\.be$/i;
+function isVideoLink(text) {
+  try {
+    const url = new URL(/^https?:\/\//i.test(text.trim()) ? text.trim() : `https://${text.trim()}`);
+    return VIDEO_HOSTS.test(url.hostname);
+  } catch {
+    return false;
   }
 }
 
@@ -700,7 +731,14 @@ class RecipeLibraryCard extends HTMLElement {
       case "not_html":
         return this._t("errImportNotHtml");
       case "no_recipe":
+        if (context === "video") return this._t("errNoRecipeVideo");
         return this._t(context === "text" ? "errNoRecipeText" : "errImportNoRecipe");
+      case "ai_video_unavailable":
+        return this._t("errAiVideoUnavailable");
+      case "ai_rate_limited":
+        return this._t("errAiRateLimited");
+      case "video_failed":
+        return this._t("errVideoFailed");
       case "ai_unavailable":
         return this._t("errAiUnavailable");
       case "ai_no_attachments":
@@ -1323,6 +1361,7 @@ class RecipeLibraryCard extends HTMLElement {
       els.error,
       h("div", { class: "info inline" }, icon("info", 20), this._t("importIntro")),
       h("div", { class: "info inline" }, icon("info", 20), this._t("importNote")),
+      h("div", { class: "info inline" }, icon("info", 20), this._t("importVideoNote")),
     ];
     const textForm = [
       h("label", { class: "flabel", for: "rl-import-text" }, this._t("fImportText")),
@@ -1382,12 +1421,13 @@ class RecipeLibraryCard extends HTMLElement {
     els.text.disabled = s.busy;
     els.go.disabled = s.busy;
     for (const chip of els.chips) chip.disabled = s.busy;
+    const video = !text && isVideoLink(s.url);
     els.go.replaceChildren(
-      icon(text ? "sparkle" : "download", 20, 2.2),
-      text
+      icon(text || video ? "sparkle" : "download", 20, 2.2),
+      text || video
         ? s.busy
           ? this._t("reading")
-          : this._t("readGo")
+          : this._t(text ? "readGo" : "importGo")
         : s.busy
           ? this._t("importing")
           : this._t("importGo"),
@@ -1471,7 +1511,7 @@ class RecipeLibraryCard extends HTMLElement {
     } catch (err) {
       if (token !== this._importToken) return; // cancelled meanwhile
       s.busy = false;
-      s.error = this._errorText(err);
+      s.error = this._errorText(err, isVideoLink(url) ? "video" : "link");
       this._refreshAdd();
       return;
     }
