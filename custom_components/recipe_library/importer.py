@@ -67,6 +67,10 @@ _PAGE_PICTURE_KEYS = (
     "twitter:image:src",
     "image_src",  # <link rel="image_src" href="...">
 )
+# Keys of the preview text of a page: the first group is the title, the second
+# the description, most reliable first.
+_PAGE_TITLE_KEYS = ("og:title", "twitter:title")
+_PAGE_DESCRIPTION_KEYS = ("og:description", "twitter:description", "description")
 _DURATION_RE = re.compile(
     r"^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$",
     re.IGNORECASE,
@@ -320,6 +324,30 @@ def _page_pictures(page: str) -> list[str]:
         if key in _PAGE_PICTURE_KEYS and value.strip():
             by_key.setdefault(key, []).append(value)
     return [value for key in _PAGE_PICTURE_KEYS for value in by_key.get(key, [])]
+
+
+def page_meta_text(page: str) -> str:
+    """Return the preview text of a page: its title and description.
+
+    Sites that only show their content after JavaScript has run (social media
+    in particular) still name the text of a post in their meta tags, for
+    example Open Graph. The result is plain text, one part per line.
+    """
+    by_key: dict[str, str] = {}
+    for tag in _META_TAG_RE.findall(page[:_MAX_HEAD])[:_MAX_META_TAGS]:
+        if tag[:5].lower() != "<meta":
+            continue
+        attributes = _attributes(tag)
+        key = (attributes.get("property") or attributes.get("name") or "").lower()
+        value = " ".join(_strip_markup(attributes.get("content", "")).split())
+        if value:
+            by_key.setdefault(key, value)
+    parts: list[str] = []
+    for keys in (_PAGE_TITLE_KEYS, _PAGE_DESCRIPTION_KEYS):
+        value = next((by_key[key] for key in keys if key in by_key), "")
+        if value and value not in parts:
+            parts.append(value)
+    return "\n".join(parts)
 
 
 def _picture_urls(

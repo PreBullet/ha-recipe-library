@@ -34,6 +34,7 @@ KIND_TEXT = "text"  # text pasted by the user
 KIND_PAGE = "page"  # the text of a web page
 KIND_IMAGE = "image"  # a screenshot or a photo, optionally with a note
 KIND_VIDEO = "video"  # a video that the AI watches itself
+KIND_POST = "post"  # the text of a social media post
 
 
 class AiUnavailableError(LibraryError):
@@ -178,6 +179,13 @@ def build_instructions(kind: str, text: str = "") -> str:
     elif kind == KIND_PAGE:
         intro = "The text of a web page follows. It may contain a recipe.\n" + _quoted(
             text
+        )
+    elif kind == KIND_POST:
+        intro = (
+            "The text of a social media post follows, for example the caption of "
+            "a cooking video. It may contain a recipe. If it only says that the "
+            "recipe is in the video or somewhere else, there is no recipe to "
+            "read.\n" + _quoted(text)
         )
     else:
         intro = "A text follows. It contains a recipe.\n" + _quoted(text)

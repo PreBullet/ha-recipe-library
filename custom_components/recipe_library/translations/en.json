@@ -21,7 +21,7 @@
           "ai_video": "Videos"
         },
         "data_description": {
-          "ai_text": "Reads recipes from web pages and pasted text. Needs an entity that can generate data.",
+          "ai_text": "Reads recipes from web pages, posts on social media (TikTok, Instagram, Facebook, X) and pasted text. Needs an entity that can generate data.",
           "ai_image": "Reads recipes from screenshots and photos, for example of a cookbook page. Needs an entity that accepts attachments.",
           "ai_video": "Reads YouTube links: Gemini watches the video itself, nothing is downloaded. Only works with an AI Task entity of the Google Generative AI integration (Gemini)."
         }

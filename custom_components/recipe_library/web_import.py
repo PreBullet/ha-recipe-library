@@ -1,4 +1,4 @@
-"""Import a recipe draft from a web page or a YouTube video."""
+"""Import a recipe draft from a web page, a YouTube video or a social media post."""
 
 from __future__ import annotations
 
@@ -9,11 +9,31 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 
 from .ai_import import async_read_recipe
-from .ai_recipe import KIND_PAGE, MIN_PAGE_TEXT, AiUnavailableError, page_to_text
+from .ai_recipe import (
+    KIND_PAGE,
+    KIND_POST,
+    MAX_TEXT,
+    MIN_PAGE_TEXT,
+    AiUnavailableError,
+    page_to_text,
+)
 from .ai_video import async_read_video, gemini_client
-from .fetch import PageTooLargeError, fetch_image, fetch_page
-from .importer import NoRecipeError, page_picture_urls, parse_recipe
+from .fetch import PageTooLargeError, check_url, fetch, fetch_image, fetch_page
+from .importer import NoRecipeError, page_meta_text, page_picture_urls, parse_recipe
 from .library import LibraryError
+from .social import (
+    MAX_OEMBED_BYTES,
+    MIN_POST_TEXT,
+    PostNoRecipeError,
+    PostUnreadableError,
+    clean_post_url,
+    has_oembed,
+    is_login_page,
+    is_short_link,
+    oembed_text,
+    oembed_url,
+    platform,
+)
 from .storage import RecipeStore
 from .video import canonical_url, description_from_page, thumbnail_urls, youtube_id
 
@@ -35,16 +55,21 @@ YOUTUBE_CONSENT = ("youtube.com", "SOCS=CAI")
 DESCRIPTION_TIMEOUT = 10  # seconds
 ISSUE_NO_DESCRIPTION = "missing"  # the description of a video could not be read
 
+EMBED_TIMEOUT = 10  # seconds for the oEmbed of a post
+PAGE_TIMEOUT = 15  # seconds for the page of a post
+
 
 async def async_import_url(
     hass: HomeAssistant, store: RecipeStore, url: str
 ) -> dict[str, Any]:
-    """Return a recipe draft for a web page or a YouTube video.
+    """Return a recipe draft for a web page, a YouTube video or a social media post.
 
     The recipe is read from the structured data of the page. A page without it
     is read by an AI Task entity instead, if one can be used. A YouTube link
     is watched by Gemini (see ``ai_video``), together with its description,
-    and its thumbnail becomes the picture. The draft has the
+    and its thumbnail becomes the picture. The text of a post of a social
+    media platform is read by an AI Task entity (see ``_async_read_post``),
+    and the draft has ``post`` set. The draft has the
     fields of a recipe (without tags), ``ai`` (whether an AI read it) and
     ``image_issue``, which says why there is no picture (see the constants
     above). A video draft also has ``description_issue``, which is empty or
@@ -63,13 +88,17 @@ async def async_import_url(
             hass, store, thumbnail_urls(video_id), canonical_url(video_id), language
         )
         return draft
+    if has_oembed(url):
+        return await _async_read_post(hass, store, url, language)
     text, page_url = await fetch_page(url, language)
     try:
         draft = await hass.async_add_executor_job(parse_recipe, text, page_url)
         draft["ai"] = False
         image_urls = draft.pop("image_urls")
     except NoRecipeError as no_recipe:
-        draft, image_urls = await _async_read_with_ai(hass, text, page_url, no_recipe)
+        draft, image_urls = await _async_read_with_ai(
+            hass, text, page_url, no_recipe, social=platform(url) is not None
+        )
     draft["image"], draft["image_issue"] = await _async_store_picture(
         hass, store, image_urls, page_url, language
     )
@@ -98,24 +127,131 @@ async def _async_description(video_id: str, language: str) -> str:
 
 
 async def _async_read_with_ai(
-    hass: HomeAssistant, page: str, page_url: str, no_recipe: NoRecipeError
+    hass: HomeAssistant,
+    page: str,
+    page_url: str,
+    no_recipe: NoRecipeError,
+    *,
+    social: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
     """Read a page without structured data with an AI: ``(draft, pictures)``.
 
     Without a usable AI the page simply has no recipe for us, which is what
-    ``no_recipe`` says.
+    ``no_recipe`` says. A page of a social media platform that holds no
+    recipe says so as a post (``social``), because the recipe may be in the
+    video.
     """
+    missing: LibraryError = (
+        PostNoRecipeError("no recipe in the post") if social else no_recipe
+    )
     page_text = await hass.async_add_executor_job(page_to_text, page)
     if len(page_text) < MIN_PAGE_TEXT:
-        raise no_recipe
+        # Pages that only show their content after JavaScript has run still
+        # name a text for sharing. A post is short, which is no reason to
+        # refuse it.
+        meta_text = await hass.async_add_executor_job(page_meta_text, page)
+        if len(meta_text) > len(page_text):
+            page_text = meta_text
+    if len(page_text) < (MIN_POST_TEXT if social else MIN_PAGE_TEXT):
+        raise missing
     try:
         draft = await async_read_recipe(
             hass, kind=KIND_PAGE, text=page_text, source=page_url
         )
     except AiUnavailableError:
         raise no_recipe from None
+    except NoRecipeError:
+        raise missing from None
     pictures = await hass.async_add_executor_job(page_picture_urls, page, page_url)
     return draft, pictures
+
+
+async def _async_read_post(
+    hass: HomeAssistant, store: RecipeStore, url: str, language: str
+) -> dict[str, Any]:
+    """Read the text of a post (TikTok, Instagram, Facebook, X) with an AI.
+
+    The text comes from the official embedding interface of the platform
+    (oEmbed), which works without an account, or else from the preview data of
+    the page. The video itself is not read. Everything that goes wrong while
+    loading is logged and means "no text", only a post without any readable
+    text raises ``PostUnreadableError`` and one without a recipe
+    ``PostNoRecipeError``. Short links are followed first, because the post
+    is only known afterwards.
+    """
+    check_url(url)  # like for every address: nothing odd goes any further
+    page = ""
+    final = url
+    loaded = False
+    if is_short_link(url):
+        page, final = await _async_page(url, language)
+        loaded = True
+    text, thumbnail = await _async_embed(final, language)
+    if not loaded and (len(text) < MIN_POST_TEXT or not thumbnail):
+        # The page names a preview text and picture for sharing.
+        page, final = await _async_page(final, language)
+        if not text and page and final != url:
+            text, thumbnail = await _async_embed(final, language)
+    if len(text) < MIN_POST_TEXT and page:
+        text = await hass.async_add_executor_job(page_meta_text, page) or text
+    text = text.strip()[:MAX_TEXT]
+    if not text:
+        raise PostUnreadableError("nothing of the post could be read")
+    if len(text) < MIN_POST_TEXT:
+        raise PostNoRecipeError("the text of the post is too short for a recipe")
+    # A short link leads to the post, which is the better source.
+    kept = final if is_short_link(url) else url
+    try:
+        draft = await async_read_recipe(
+            hass, kind=KIND_POST, text=text, source=clean_post_url(kept)
+        )
+    except NoRecipeError:
+        raise PostNoRecipeError("no recipe in the text of the post") from None
+    pictures = [thumbnail] if thumbnail else []
+    if page:
+        pictures += await hass.async_add_executor_job(page_picture_urls, page, final)
+    draft["post"] = True
+    draft["image"], draft["image_issue"] = await _async_store_picture(
+        hass, store, pictures, final, language
+    )
+    return draft
+
+
+async def _async_embed(url: str, language: str) -> tuple[str, str]:
+    """Return ``(text, thumbnail)`` from the oEmbed of a post, or empty texts."""
+    endpoint = oembed_url(url)
+    if endpoint is None:
+        return "", ""
+    try:
+        answer = await fetch(
+            endpoint,
+            accept="application/json",
+            max_bytes=MAX_OEMBED_BYTES,
+            language=language,
+            timeout=EMBED_TIMEOUT,
+        )
+    except LibraryError as err:
+        _LOGGER.info("The embed data of the post %s was not loaded: %s", url, err)
+        return "", ""
+    return oembed_text(answer.body.decode(answer.charset or "utf-8", "replace"))
+
+
+async def _async_page(url: str, language: str) -> tuple[str, str]:
+    """Return ``(page, final address)`` of a post, an empty page if it fails.
+
+    Platforms often show a login page or refuse the access, which is no reason
+    to stop: the embed data may have been enough. A login page says nothing
+    about the post, so it counts as no page and the address stays.
+    """
+    try:
+        page, final = await fetch_page(url, language, timeout=PAGE_TIMEOUT)
+    except LibraryError as err:
+        _LOGGER.info("The page of the post %s was not loaded: %s", url, err)
+        return "", url
+    if is_login_page(final):
+        _LOGGER.info("The page of the post %s asks for a login", url)
+        return "", url
+    return page, final
 
 
 async def _async_store_picture(

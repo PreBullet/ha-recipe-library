@@ -34,6 +34,12 @@ Notes for changes:
   description of the video could not be loaded) the edit form shows a second note
   with the fallback (copy the description into Text or photo). The card never
   sends `description_issue` back to `recipe/save`.
+  Links to posts on social media (`isPostLink`, again only for labels and notes)
+  use the same command. The draft then has `post: true`, which makes the edit form
+  show the note "read from the text of the post, not from the video" instead of
+  the general AI note. The errors `post_failed` (nothing could be read) and
+  `no_recipe_post` (the text holds no recipe) tell the person to use Text or
+  photo. `post` is, like `ai`, never sent back to `recipe/save`.
   The draft's photo is already stored on the server, so leaving the form or the
   add view (also while it still loads) releases it with `image/discard`. If the
   draft has no photo, `image_issue` tells the form which hint to show.
