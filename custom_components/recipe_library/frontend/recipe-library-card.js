@@ -112,7 +112,7 @@ const STRINGS = {
     imgTooLarge: "The photo on the page is too large to import. You can add one yourself.",
     imgFailed: "The photo on the page could not be loaded. You can add one yourself.",
     importIntro:
-      "Paste the link of a recipe page. You can check and change the recipe before it is saved.",
+      "Paste the link of a recipe page, a YouTube video or a social media post. You can check and change the recipe before it is saved.",
     importUrl: "Link to the recipe",
     phImportUrl: "https://",
     importGo: "Import",
@@ -121,8 +121,12 @@ const STRINGS = {
       "Pages that describe their recipe in a structured way, which most recipe sites do, are read directly. Other pages are read by an AI if one is set up, and then the text of the page is sent to its provider. The photo is imported too, if it is available.",
     importVideoNote:
       "YouTube links are watched by Google Gemini, which has to be set up for Videos in the settings of Recipe Library. The description of the video is read as well. Only the link and the description are sent to Google, which loads the video itself. This can take a minute.",
+    importPostNote:
+      "Links to posts on TikTok, Instagram, Facebook or X are read by an AI from the text of the post, for example the caption. The video itself is not watched, and the text is sent to the AI provider. If the recipe is only in the video, copy the caption or take a screenshot and use Text or photo.",
     importedHint: "Imported from the web. Please check the recipe before you save it.",
     aiHint: "Read by an AI. AI can make mistakes: please check the amounts and steps before you save.",
+    postHint:
+      "Read by an AI from the text of the post, not from the video. AI can make mistakes and the text may be incomplete: please check the amounts and steps before you save.",
     descriptionHint:
       "The description of the video could not be loaded, so amounts that are only listed there may be missing. Copy the description and import it under Text or photo.",
     fImportText: "Recipe text",
@@ -146,6 +150,10 @@ const STRINGS = {
     errNoRecipeText: "No recipe was found in the text or the picture.",
     errNoRecipeVideo:
       "No recipe was found in the video. If the recipe is in the description, copy it and paste it under Text or photo.",
+    errPostFailed:
+      "The text of the post could not be read. The post may be private or deleted, or the platform blocks automatic access. Copy the caption and paste it under Text or photo, or use a screenshot.",
+    errNoRecipePost:
+      "No recipe was found in the text of the post. If the recipe is only in the video, copy the caption or take a screenshot of the recipe and use Text or photo.",
     errAiVideoUnavailable:
       "YouTube videos are read by Google Gemini. Set up the Google Generative AI integration and choose its AI Task entity for Videos in the settings of Recipe Library.",
     errAiRateLimited:
@@ -245,7 +253,7 @@ const STRINGS = {
     imgTooLarge: "Das Foto der Seite ist zu groß für den Import. Du kannst selbst eines hinzufügen.",
     imgFailed: "Das Foto der Seite konnte nicht geladen werden. Du kannst selbst eines hinzufügen.",
     importIntro:
-      "Füge den Link einer Rezeptseite ein. Das Rezept lässt sich prüfen und ändern, bevor es gespeichert wird.",
+      "Füge den Link einer Rezeptseite, eines YouTube-Videos oder eines Social-Media-Beitrags ein. Das Rezept lässt sich prüfen und ändern, bevor es gespeichert wird.",
     importUrl: "Link zum Rezept",
     phImportUrl: "https://",
     importGo: "Importieren",
@@ -254,8 +262,12 @@ const STRINGS = {
       "Seiten, die ihr Rezept strukturiert beschreiben, was die meisten Rezeptseiten tun, werden direkt gelesen. Andere Seiten liest eine KI, falls eine eingerichtet ist, und dann wird der Text der Seite an deren Anbieter gesendet. Das Foto wird mit übernommen, sofern es verfügbar ist.",
     importVideoNote:
       "YouTube-Links schaut Google Gemini an, das unter Videos in den Einstellungen von Recipe Library eingerichtet sein muss. Die Beschreibung des Videos wird mitgelesen. Nur der Link und die Beschreibung werden an Google gesendet, Google lädt das Video selbst. Das kann eine Minute dauern.",
+    importPostNote:
+      "Links zu Beiträgen auf TikTok, Instagram, Facebook oder X liest eine KI aus dem Text des Beitrags, zum Beispiel der Beschreibung. Das Video selbst wird nicht angeschaut, und der Text wird an den KI-Anbieter gesendet. Steht das Rezept nur im Video, kopiere die Beschreibung oder mache einen Screenshot und nutze Text oder Bild.",
     importedHint: "Aus dem Web importiert. Bitte das Rezept vor dem Speichern prüfen.",
     aiHint: "Von einer KI gelesen. KI kann sich irren: bitte Mengen und Schritte vor dem Speichern prüfen.",
+    postHint:
+      "Von einer KI aus dem Text des Beitrags gelesen, nicht aus dem Video. KI kann sich irren und der Text kann unvollständig sein: bitte Mengen und Schritte vor dem Speichern prüfen.",
     descriptionHint:
       "Die Beschreibung des Videos konnte nicht geladen werden, Mengen, die nur dort stehen, können deshalb fehlen. Kopiere die Beschreibung und importiere sie unter Text oder Bild.",
     fImportText: "Rezepttext",
@@ -279,6 +291,10 @@ const STRINGS = {
     errNoRecipeText: "Im Text oder im Bild wurde kein Rezept gefunden.",
     errNoRecipeVideo:
       "Im Video wurde kein Rezept gefunden. Steht das Rezept in der Beschreibung, kopiere sie und füge sie unter Text oder Bild ein.",
+    errPostFailed:
+      "Der Text des Beitrags konnte nicht gelesen werden. Vielleicht ist der Beitrag privat oder gelöscht, oder die Plattform blockiert automatische Abrufe. Kopiere die Beschreibung und füge sie unter Text oder Bild ein, oder nimm einen Screenshot.",
+    errNoRecipePost:
+      "Im Text des Beitrags wurde kein Rezept gefunden. Steht das Rezept nur im Video, kopiere die Beschreibung oder mache einen Screenshot vom Rezept und nutze Text oder Bild.",
     errAiVideoUnavailable:
       "YouTube-Videos liest Google Gemini. Richte die Integration Google Generative AI ein und wähle ihre AI-Task-Entität unter Videos in den Einstellungen von Recipe Library.",
     errAiRateLimited:
@@ -382,6 +398,18 @@ function isVideoLink(text) {
   try {
     const url = new URL(/^https?:\/\//i.test(text.trim()) ? text.trim() : `https://${text.trim()}`);
     return VIDEO_HOSTS.test(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+// The same for posts of social media, whose text an AI reads.
+const POST_HOSTS =
+  /(?:^|\.)(?:tiktok\.com|instagram\.com|instagr\.am|facebook\.com|fb\.watch|fb\.me|x\.com|twitter\.com|threads\.(?:net|com)|pinterest\.[a-z.]+|pin\.it|reddit\.com|redd\.it|bsky\.app)$/i;
+function isPostLink(text) {
+  try {
+    const url = new URL(/^https?:\/\//i.test(text.trim()) ? text.trim() : `https://${text.trim()}`);
+    return POST_HOSTS.test(url.hostname);
   } catch {
     return false;
   }
@@ -737,6 +765,10 @@ class RecipeLibraryCard extends HTMLElement {
       case "no_recipe":
         if (context === "video") return this._t("errNoRecipeVideo");
         return this._t(context === "text" ? "errNoRecipeText" : "errImportNoRecipe");
+      case "post_failed":
+        return this._t("errPostFailed");
+      case "no_recipe_post":
+        return this._t("errNoRecipePost");
       case "ai_video_unavailable":
         return this._t("errAiVideoUnavailable");
       case "ai_rate_limited":
@@ -1366,6 +1398,7 @@ class RecipeLibraryCard extends HTMLElement {
       h("div", { class: "info inline" }, icon("info", 20), this._t("importIntro")),
       h("div", { class: "info inline" }, icon("info", 20), this._t("importNote")),
       h("div", { class: "info inline" }, icon("info", 20), this._t("importVideoNote")),
+      h("div", { class: "info inline" }, icon("info", 20), this._t("importPostNote")),
     ];
     const textForm = [
       h("label", { class: "flabel", for: "rl-import-text" }, this._t("fImportText")),
@@ -1425,7 +1458,7 @@ class RecipeLibraryCard extends HTMLElement {
     els.text.disabled = s.busy;
     els.go.disabled = s.busy;
     for (const chip of els.chips) chip.disabled = s.busy;
-    const video = !text && isVideoLink(s.url);
+    const video = !text && (isVideoLink(s.url) || isPostLink(s.url));
     els.go.replaceChildren(
       icon(text || video ? "sparkle" : "download", 20, 2.2),
       text || video
@@ -1589,6 +1622,7 @@ class RecipeLibraryCard extends HTMLElement {
       id: saved ? recipe.id : null,
       imported,
       ai: imported && Boolean(recipe?.ai),
+      post: imported && Boolean(recipe?.post), // read from the text of a social media post
       title: recipe?.title ?? "",
       time: recipe?.time ?? "",
       servings: recipe?.servings ?? "",
@@ -1674,7 +1708,7 @@ class RecipeLibraryCard extends HTMLElement {
         "div",
         { class: "scroll", "data-scroll": "" },
         d.imported
-          ? h("div", { class: "info inline" }, icon("info", 20), this._t(d.ai ? "aiHint" : "importedHint"))
+          ? h("div", { class: "info inline" }, icon("info", 20), this._t(d.post ? "postHint" : d.ai ? "aiHint" : "importedHint"))
           : null,
         d.imported && d.descriptionIssue
           ? h("div", { class: "info inline" }, icon("info", 20), this._t("descriptionHint"))
