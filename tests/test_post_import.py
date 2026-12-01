@@ -644,3 +644,41 @@ async def test_a_huge_preview_text_is_limited(ready, net: Net) -> None:
 
     assert response["success"], response
     assert len(ai.calls[0].instructions) < MAX_TEXT + 2000
+
+
+# -- the log says why a post could not be read
+
+
+async def test_an_answer_without_text_is_logged_with_its_fields(
+    ready, net: Net, caplog: pytest.LogCaptureFixture
+) -> None:
+    client, ai = ready
+    net.embeds[TIKTOK] = json.dumps(
+        {"code": 400, "message": "Something went wrong.\nTry again", "title": ""}
+    )
+    net.pages[TIKTOK] = (page_html(body="<div id='app'></div>"), TIKTOK)
+
+    with caplog.at_level(logging.INFO):
+        response = await import_post(client, TIKTOK)
+
+    assert error_code(response) == "post_failed"
+    assert ai.calls == []
+    assert "holds no text (fields: code, message, title; message: Something" in (
+        caplog.text
+    )
+    assert "names no text" in caplog.text
+    assert "Nothing of the post" in caplog.text and "page loaded" in caplog.text
+
+
+async def test_nothing_is_said_about_the_content_of_an_answer_in_the_log(
+    ready, net: Net, caplog: pytest.LogCaptureFixture
+) -> None:
+    client, _ = ready
+    net.embeds[TIKTOK] = json.dumps({"html": "", "author_name": "Private Person"})
+    net.pages[TIKTOK] = FetchError("the server answered 403")
+
+    with caplog.at_level(logging.INFO):
+        await import_post(client, TIKTOK)
+
+    assert "Private Person" not in caplog.text
+    assert "page not loaded" in caplog.text

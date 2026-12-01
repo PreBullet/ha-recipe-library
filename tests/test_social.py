@@ -11,6 +11,7 @@ from custom_components.recipe_library.library import MAX_SOURCE
 from custom_components.recipe_library.social import (
     MIN_POST_TEXT,
     clean_post_url,
+    describe_answer,
     has_oembed,
     is_login_page,
     is_short_link,
@@ -470,3 +471,32 @@ def test_markup_in_the_preview_text_is_made_harmless() -> None:
 )
 def test_a_page_without_preview_text_gives_nothing(page: str) -> None:
     assert page_meta_text(page) == ""
+
+
+# -- describing an answer for the log
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("<html>blocked</html>", "not JSON, 20 characters"),
+        (b"", "not JSON, 0 characters"),
+        ("[1, 2]", "JSON, but not an object"),
+        ("{}", "fields: no fields"),
+        ('{"title": "x", "html": "y"}', "fields: html, title"),
+        (
+            '{"message": "Something  went\\nwrong", "code": 1}',
+            "fields: code, message; message: Something went wrong",
+        ),
+        ('{"error": 5}', "fields: error"),
+    ],
+)
+def test_an_answer_is_described_without_its_content(body, expected: str) -> None:
+    assert describe_answer(body) == expected
+
+
+def test_the_description_of_an_answer_is_short() -> None:
+    data = {f"field{i}": "x" for i in range(100)}
+    data["message"] = "m" * 1000
+
+    assert len(describe_answer(json.dumps(data))) < 400
