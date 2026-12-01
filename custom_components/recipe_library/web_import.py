@@ -27,6 +27,7 @@ from .social import (
     PostNoRecipeError,
     PostUnreadableError,
     clean_post_url,
+    describe_answer,
     has_oembed,
     is_login_page,
     is_short_link,
@@ -193,9 +194,17 @@ async def _async_read_post(
         if not text and page and final != url:
             text, thumbnail = await _async_embed(final, language)
     if len(text) < MIN_POST_TEXT and page:
-        text = await hass.async_add_executor_job(page_meta_text, page) or text
+        meta_text = await hass.async_add_executor_job(page_meta_text, page)
+        if not meta_text:
+            _LOGGER.info("The page of the post %s names no text", final)
+        text = meta_text or text
     text = text.strip()[:MAX_TEXT]
     if not text:
+        _LOGGER.info(
+            "Nothing of the post %s could be read (page %s)",
+            final,
+            "loaded" if page else "not loaded",
+        )
         raise PostUnreadableError("nothing of the post could be read")
     if len(text) < MIN_POST_TEXT:
         raise PostNoRecipeError("the text of the post is too short for a recipe")
@@ -233,7 +242,15 @@ async def _async_embed(url: str, language: str) -> tuple[str, str]:
     except LibraryError as err:
         _LOGGER.info("The embed data of the post %s was not loaded: %s", url, err)
         return "", ""
-    return oembed_text(answer.body.decode(answer.charset or "utf-8", "replace"))
+    body = answer.body.decode(answer.charset or "utf-8", "replace")
+    text, thumbnail = oembed_text(body)
+    if not text:
+        _LOGGER.info(
+            "The embed data of the post %s holds no text (%s)",
+            url,
+            describe_answer(body),
+        )
+    return text, thumbnail
 
 
 async def _async_page(url: str, language: str) -> tuple[str, str]:

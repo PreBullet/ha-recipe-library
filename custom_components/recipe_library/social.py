@@ -214,3 +214,28 @@ def oembed_text(body: bytes | str) -> tuple[str, str]:
     ):
         thumbnail = ""
     return text, thumbnail
+
+
+def describe_answer(body: bytes | str) -> str:
+    """Describe an oEmbed answer in a few harmless words, for the log.
+
+    Only the names of the fields and a short message are given, never the
+    content, so that the log says why an answer was no use.
+    """
+    try:
+        data: Any = json.loads(body)
+    except ValueError:
+        return f"not JSON, {len(body)} characters"
+    if not isinstance(data, dict):
+        return "JSON, but not an object"
+    names = ", ".join(sorted(str(key)[:30] for key in data)[:12]) or "no fields"
+    note = next(
+        (
+            data[key]
+            for key in ("message", "error", "error_message", "msg", "status_msg")
+            if isinstance(data.get(key), str)
+        ),
+        "",
+    )
+    note = " ".join(note.split())[:80]
+    return f"fields: {names}" + (f"; message: {note}" if note else "")
