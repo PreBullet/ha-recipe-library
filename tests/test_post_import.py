@@ -63,6 +63,9 @@ class Net:
         self.embeds: dict[str, str | Exception] = {}
         # The address that is loaded -> (page, final address) or an error.
         self.pages: dict[str, tuple[str, str] | Exception] = {}
+        # The short link -> where the redirects lead, or an error.
+        self.resolves: dict[str, str | Exception] = {}
+        self.resolve_calls: list[tuple[str, dict[str, Any]]] = []
         self.embed_calls: list[tuple[str, dict[str, Any]]] = []
         self.page_calls: list[tuple[str, dict[str, Any]]] = []
 
@@ -98,6 +101,14 @@ def net(monkeypatch: pytest.MonkeyPatch) -> Net:
             raise answer
         return answer
 
+    async def resolve(url: str, language: str | None = None, **kwargs: Any) -> str:
+        fake.resolve_calls.append((url, {"language": language, **kwargs}))
+        answer = fake.resolves.get(url, FetchError("no redirect"))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(web_import, "resolve", resolve)
     monkeypatch.setattr(web_import, "fetch", fetch)
     monkeypatch.setattr(web_import, "fetch_page", fetch_page)
     return fake
@@ -399,7 +410,129 @@ async def test_without_a_usable_ai_a_post_cannot_be_read(
     assert ai.calls == []
 
 
-# -- short links
+# -- short links: only the redirect is followed
+
+
+async def test_a_short_link_is_resolved_without_loading_the_page_of_the_post(
+    ready, net: Net
+) -> None:
+    client, ai = ready
+    short = "https://vm.tiktok.com/ZMabc123/"
+    net.resolves[short] = TIKTOK + "?_r=1&_t=8abc&u_code=secret"
+    net.embeds[TIKTOK] = embed_answer(thumbnail="https://cdn.example/t.jpg")
+
+    response = await import_post(client, short)
+
+    assert response["success"], response
+    assert net.embed_posts == [TIKTOK]  # the post, without tracking
+    assert net.page_urls == []  # neither the short link nor the post was loaded
+    assert response["result"]["source"] == TIKTOK
+    assert "secret" not in json.dumps(response["result"])
+    [(url, kwargs)] = net.resolve_calls
+    assert url == short
+    assert kwargs["timeout"] <= 15
+    assert len(ai.calls) == 1
+
+
+async def test_only_the_address_of_a_post_ends_the_search_for_a_post(
+    ready, net: Net
+) -> None:
+    client, _ = ready
+    short = "https://vm.tiktok.com/ZMabc123/"
+    net.resolves[short] = TIKTOK
+    net.embeds[TIKTOK] = embed_answer()
+
+    await import_post(client, short)
+
+    stop = net.resolve_calls[0][1]["stop"]
+    assert stop(TIKTOK) is True
+    assert stop("https://www.tiktok.com/@/video/7000000000000000001?_r=1") is True
+    assert stop("https://www.tiktok.com/?_r=1") is False
+    assert stop("https://www.tiktok.com/login?redirect_url=x") is False
+    assert stop("https://vm.tiktok.com/ZMabc123/") is False
+    assert stop("https://recipes.example/@koch/video/1") is False
+
+
+async def test_a_post_without_name_is_asked_for_as_it_is(ready, net: Net) -> None:
+    # Most short links of TikTok lead to an address without the name.
+    client, _ = ready
+    short = "https://vm.tiktok.com/ZMabc123/"
+    nameless = "https://www.tiktok.com/@/video/7000000000000000001"
+    net.resolves[short] = nameless + "?_r=1&_t=8abc"
+    net.embeds[nameless] = embed_answer()
+
+    response = await import_post(client, short)
+
+    assert response["success"], response
+    assert net.embed_posts == [nameless]
+    assert response["result"]["source"] == nameless
+
+
+async def test_the_page_of_a_resolved_post_names_what_the_embed_data_lacks(
+    ready, net: Net
+) -> None:
+    client, _ = ready
+    short = "https://vm.tiktok.com/ZMabc123/"
+    net.resolves[short] = TIKTOK
+    net.embeds[TIKTOK] = embed_answer()  # no thumbnail
+    net.pages[TIKTOK] = (page_html(image="https://cdn.example/p.jpg"), TIKTOK)
+
+    response = await import_post(client, short)
+
+    assert response["success"], response
+    assert net.page_urls == [TIKTOK]
+    assert net.embed_posts == [TIKTOK]  # not asked a second time
+
+
+async def test_an_embed_answer_without_text_is_not_asked_for_twice(
+    ready, net: Net
+) -> None:
+    client, _ = ready
+    short = "https://vm.tiktok.com/ZMabc123/"
+    net.resolves[short] = TIKTOK
+    net.embeds[TIKTOK] = json.dumps({"title": ""})
+    net.pages[TIKTOK] = (page_html("Pasta", CAPTION), TIKTOK + "?_r=1")
+
+    response = await import_post(client, short)
+
+    assert response["success"], response  # the preview text of the page is used
+    assert net.embed_posts == [TIKTOK]
+
+
+async def test_an_expired_short_link_is_logged(
+    ready, net: Net, caplog: pytest.LogCaptureFixture
+) -> None:
+    client, ai = ready
+    short = "https://vm.tiktok.com/ZMabc123/"
+    net.resolves[short] = "https://www.tiktok.com/?_r=1&sensitive=tracking"
+    net.pages[short] = (page_html(), "https://www.tiktok.com/?_r=1")
+
+    with caplog.at_level(logging.INFO):
+        response = await import_post(client, short)
+
+    assert error_code(response) == "post_failed"
+    assert ai.calls == []
+    assert "leads to www.tiktok.com/, which is no post" in caplog.text
+    assert "sensitive" not in caplog.text
+
+
+async def test_a_short_link_that_cannot_be_followed_is_logged(
+    ready, net: Net, caplog: pytest.LogCaptureFixture
+) -> None:
+    client, _ = ready
+    short = "https://vm.tiktok.com/ZMabc123/"
+    net.resolves[short] = FetchError("the server answered 403")
+    net.pages[short] = (page_html(), TIKTOK)
+    net.embeds[TIKTOK] = embed_answer()
+
+    with caplog.at_level(logging.INFO):
+        response = await import_post(client, short)
+
+    assert response["success"], response  # the page does the job instead
+    assert "short link" in caplog.text and "was not followed" in caplog.text
+
+
+# -- short links: the page does the job when the redirect does not
 
 
 async def test_a_short_link_is_followed_to_the_post(ready, net: Net) -> None:

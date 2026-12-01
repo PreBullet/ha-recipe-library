@@ -21,6 +21,7 @@ import codecs
 import ipaddress
 import re
 import socket
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import aiohttp
@@ -208,6 +209,62 @@ async def fetch(
     ``FetchError`` (with codes the card can show).
     """
     current = check_url(url)
+    try:
+        async with _client(_headers(accept, language, referer), timeout) as session:
+            for _ in range(MAX_REDIRECTS + 1):
+                async with session.get(
+                    current,
+                    allow_redirects=False,
+                    headers=_cookie_header(current, cookie),
+                ) as response:
+                    if response.status in _REDIRECTS:
+                        current = _redirect_target(current, response)
+                        continue
+                    if response.status != 200:
+                        raise FetchError(f"the server answered {response.status}")
+                    return await _read(response, current, max_bytes)
+        raise FetchError("too many redirects")
+    except (aiohttp.ClientError, TimeoutError, ValueError, UnicodeError) as err:
+        raise FetchError("the address could not be loaded") from err
+
+
+async def resolve(
+    url: str,
+    language: str | None = None,
+    *,
+    timeout: float | None = None,
+    stop: Callable[[str], bool] | None = None,
+) -> str:
+    """Follow the redirects of an address and return where they lead.
+
+    Short links of social media only redirect. Their target is wanted, not the
+    page behind it, which platforms often refuse to give to a program.
+    ``stop`` is asked for every target before it is requested: if it says yes,
+    the target is returned and nothing is loaded from it. Without that the
+    last address is returned, whose answer is not read. The safeguards are
+    those of ``fetch``: every target is checked, and nothing is kept.
+
+    Raises like ``fetch``.
+    """
+    current = check_url(url)
+    try:
+        async with _client(_headers(HTML_ACCEPT, language, None), timeout) as session:
+            for _ in range(MAX_REDIRECTS + 1):
+                async with session.get(current, allow_redirects=False) as response:
+                    if response.status not in _REDIRECTS:
+                        if response.status != 200:
+                            raise FetchError(f"the server answered {response.status}")
+                        return str(current)
+                    current = _redirect_target(current, response)
+                if stop is not None and stop(str(current)):
+                    return str(current)
+        raise FetchError("too many redirects")
+    except (aiohttp.ClientError, TimeoutError, ValueError, UnicodeError) as err:
+        raise FetchError("the address could not be loaded") from err
+
+
+def _headers(accept: str, language: str | None, referer: str | None) -> dict[str, str]:
+    """Return the headers of a request."""
     headers = {
         "User-Agent": USER_AGENT,
         "Accept": accept,
@@ -217,35 +274,29 @@ async def fetch(
         headers["Accept-Language"] = f"{language},en;q=0.7"
     if origin := _origin(referer):
         headers["Referer"] = origin
-    # A session of its own: the shared one of Home Assistant cannot be given
-    # the resolver that refuses non-public addresses. No cookies are kept and
-    # no proxy settings of the environment are used.
+    return headers
+
+
+def _client(headers: dict[str, str], timeout: float | None) -> aiohttp.ClientSession:
+    """Return a session of its own: the shared one of Home Assistant cannot be
+    given the resolver that refuses non-public addresses. No cookies are kept
+    and no proxy settings of the environment are used.
+    """
     connector = aiohttp.TCPConnector(resolver=SafeResolver(), force_close=True, limit=2)
-    try:
-        async with aiohttp.ClientSession(
-            connector=connector,
-            headers=headers,
-            timeout=aiohttp.ClientTimeout(total=timeout or TIMEOUT),
-            cookie_jar=aiohttp.DummyCookieJar(),
-        ) as session:
-            for _ in range(MAX_REDIRECTS + 1):
-                async with session.get(
-                    current,
-                    allow_redirects=False,
-                    headers=_cookie_header(current, cookie),
-                ) as response:
-                    if response.status in _REDIRECTS:
-                        location = response.headers.get("Location")
-                        if not location:
-                            raise FetchError("redirect without a target")
-                        current = check_url(str(current.join(URL(location))))
-                        continue
-                    if response.status != 200:
-                        raise FetchError(f"the server answered {response.status}")
-                    return await _read(response, current, max_bytes)
-        raise FetchError("too many redirects")
-    except (aiohttp.ClientError, TimeoutError, ValueError, UnicodeError) as err:
-        raise FetchError("the address could not be loaded") from err
+    return aiohttp.ClientSession(
+        connector=connector,
+        headers=headers,
+        timeout=aiohttp.ClientTimeout(total=timeout or TIMEOUT),
+        cookie_jar=aiohttp.DummyCookieJar(),
+    )
+
+
+def _redirect_target(current: URL, response: aiohttp.ClientResponse) -> URL:
+    """Return the checked target of a redirect."""
+    location = response.headers.get("Location")
+    if not location:
+        raise FetchError("redirect without a target")
+    return check_url(str(current.join(URL(location))))
 
 
 def _cookie_header(url: URL, cookie: tuple[str, str] | None) -> dict[str, str]:

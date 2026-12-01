@@ -14,6 +14,7 @@ from custom_components.recipe_library.social import (
     describe_answer,
     has_oembed,
     is_login_page,
+    is_post_address,
     is_short_link,
     oembed_text,
     oembed_url,
@@ -500,3 +501,33 @@ def test_the_description_of_an_answer_is_short() -> None:
     data["message"] = "m" * 1000
 
     assert len(describe_answer(json.dumps(data))) < 400
+
+
+# -- which address names a post
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://www.tiktok.com/@koch/video/7000000000000000001", True),
+        ("https://www.tiktok.com/@/video/7000000000000000001?_r=1&_t=8abc", True),
+        ("https://www.tiktok.com/@koch/photo/7000000000000000001", True),
+        ("https://www.instagram.com/reel/Cabc123/", True),
+        ("https://www.facebook.com/reel/123456789", True),
+        ("https://www.facebook.com/watch/?v=123456", True),
+        ("https://x.com/koch/status/1234567890", True),
+        ("https://www.tiktok.com/?_r=1", False),
+        ("https://www.tiktok.com", False),
+        ("https://www.tiktok.com/login?redirect_url=x", False),
+        ("https://www.instagram.com/accounts/login/?next=%2Fp%2Fabc%2F", False),
+        ("https://vm.tiktok.com/ZMabc123/", False),
+        ("https://www.tiktok.com/t/ZTabc123/", False),
+        ("https://www.facebook.com/share/v/abc123/", False),
+        ("https://fb.watch/abc123/", False),
+        ("https://recipes.example/@koch/video/1", False),
+        ("not a link", False),
+        ("", False),
+    ],
+)
+def test_the_address_of_a_post_is_told_from_the_rest(url: str, expected: bool) -> None:
+    assert is_post_address(url) is expected
