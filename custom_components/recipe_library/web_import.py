@@ -180,7 +180,7 @@ async def _async_read_with_ai(
 async def _async_read_post(
     hass: HomeAssistant, store: RecipeStore, url: str, language: str
 ) -> dict[str, Any]:
-    """Read the text of a post (TikTok, Instagram, Facebook, X) with an AI.
+    """Read the text of a post (Instagram, Facebook, X, TikTok) with an AI.
 
     The text comes from the official embedding interface of the platform
     (oEmbed), which works without an account, or else from the preview data of
