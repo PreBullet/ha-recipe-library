@@ -122,7 +122,7 @@ const STRINGS = {
     importVideoNote:
       "YouTube links are watched by Google Gemini, which has to be set up for Videos in the settings of Recipe Library. The description of the video is read as well. Only the link and the description are sent to Google, which loads the video itself. This can take a minute.",
     importPostNote:
-      "Links to posts on TikTok, Instagram, Facebook or X are read by an AI from the text of the post, for example the caption. The video itself is not watched, and the text is sent to the AI provider. If the recipe is only in the video, copy the caption or take a screenshot and use Text or photo.",
+      "Links to posts on Instagram, Facebook or X are read by an AI from the text of the post, for example the caption. The video itself is not watched, and the text is sent to the AI provider. If the recipe is only in the video, copy the caption or take a screenshot and use Text or photo. TikTok gives out no descriptions at the moment: copy it in the app and use Text or photo.",
     importedHint: "Imported from the web. Please check the recipe before you save it.",
     aiHint: "Read by an AI. AI can make mistakes: please check the amounts and steps before you save.",
     postHint:
@@ -152,6 +152,8 @@ const STRINGS = {
       "No recipe was found in the video. If the recipe is in the description, copy it and paste it under Text or photo.",
     errPostFailed:
       "The text of the post could not be read. The post may be private or deleted, or the platform blocks automatic access. Copy the caption and paste it under Text or photo, or use a screenshot.",
+    errPostFailedTikTok:
+      "TikTok does not give out the description of its videos at the moment, so this post cannot be read. Copy the description in the TikTok app and paste it under Text or photo, or use a screenshot.",
     errNoRecipePost:
       "No recipe was found in the text of the post. If the recipe is only in the video, copy the caption or take a screenshot of the recipe and use Text or photo.",
     errAiVideoUnavailable:
@@ -263,7 +265,7 @@ const STRINGS = {
     importVideoNote:
       "YouTube-Links schaut Google Gemini an, das unter Videos in den Einstellungen von Recipe Library eingerichtet sein muss. Die Beschreibung des Videos wird mitgelesen. Nur der Link und die Beschreibung werden an Google gesendet, Google lädt das Video selbst. Das kann eine Minute dauern.",
     importPostNote:
-      "Links zu Beiträgen auf TikTok, Instagram, Facebook oder X liest eine KI aus dem Text des Beitrags, zum Beispiel der Beschreibung. Das Video selbst wird nicht angeschaut, und der Text wird an den KI-Anbieter gesendet. Steht das Rezept nur im Video, kopiere die Beschreibung oder mache einen Screenshot und nutze Text oder Bild.",
+      "Links zu Beiträgen auf Instagram, Facebook oder X liest eine KI aus dem Text des Beitrags, zum Beispiel der Beschreibung. Das Video selbst wird nicht angeschaut, und der Text wird an den KI-Anbieter gesendet. Steht das Rezept nur im Video, kopiere die Beschreibung oder mache einen Screenshot und nutze Text oder Bild. TikTok gibt im Moment keine Beschreibungen heraus: kopiere sie in der App und nutze Text oder Bild.",
     importedHint: "Aus dem Web importiert. Bitte das Rezept vor dem Speichern prüfen.",
     aiHint: "Von einer KI gelesen. KI kann sich irren: bitte Mengen und Schritte vor dem Speichern prüfen.",
     postHint:
@@ -293,6 +295,8 @@ const STRINGS = {
       "Im Video wurde kein Rezept gefunden. Steht das Rezept in der Beschreibung, kopiere sie und füge sie unter Text oder Bild ein.",
     errPostFailed:
       "Der Text des Beitrags konnte nicht gelesen werden. Vielleicht ist der Beitrag privat oder gelöscht, oder die Plattform blockiert automatische Abrufe. Kopiere die Beschreibung und füge sie unter Text oder Bild ein, oder nimm einen Screenshot.",
+    errPostFailedTikTok:
+      "TikTok gibt die Beschreibung seiner Videos im Moment nicht heraus, deshalb kann dieser Beitrag nicht gelesen werden. Kopiere die Beschreibung in der TikTok-App und füge sie unter Text oder Bild ein, oder nimm einen Screenshot.",
     errNoRecipePost:
       "Im Text des Beitrags wurde kein Rezept gefunden. Steht das Rezept nur im Video, kopiere die Beschreibung oder mache einen Screenshot vom Rezept und nutze Text oder Bild.",
     errAiVideoUnavailable:
@@ -410,6 +414,17 @@ function isPostLink(text) {
   try {
     const url = new URL(/^https?:\/\//i.test(text.trim()) ? text.trim() : `https://${text.trim()}`);
     return POST_HOSTS.test(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+// TikTok gives out no descriptions of its videos (see the README), which the
+// message for a post that cannot be read says.
+function isTikTokLink(text) {
+  try {
+    const url = new URL(/^https?:\/\//i.test(text.trim()) ? text.trim() : `https://${text.trim()}`);
+    return /(?:^|\.)tiktok\.com$/i.test(url.hostname);
   } catch {
     return false;
   }
@@ -766,7 +781,7 @@ class RecipeLibraryCard extends HTMLElement {
         if (context === "video") return this._t("errNoRecipeVideo");
         return this._t(context === "text" ? "errNoRecipeText" : "errImportNoRecipe");
       case "post_failed":
-        return this._t("errPostFailed");
+        return this._t(context === "tiktok" ? "errPostFailedTikTok" : "errPostFailed");
       case "no_recipe_post":
         return this._t("errNoRecipePost");
       case "ai_video_unavailable":
@@ -1548,7 +1563,7 @@ class RecipeLibraryCard extends HTMLElement {
     } catch (err) {
       if (token !== this._importToken) return; // cancelled meanwhile
       s.busy = false;
-      s.error = this._errorText(err, isVideoLink(url) ? "video" : "link");
+      s.error = this._errorText(err, isVideoLink(url) ? "video" : isTikTokLink(url) ? "tiktok" : "link");
       this._refreshAdd();
       return;
     }
