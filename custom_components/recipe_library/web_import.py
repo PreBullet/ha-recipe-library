@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import Any
+from urllib.parse import urlsplit
 
 from homeassistant.core import HomeAssistant
 
@@ -18,7 +19,14 @@ from .ai_recipe import (
     page_to_text,
 )
 from .ai_video import async_read_video, gemini_client
-from .fetch import PageTooLargeError, check_url, fetch, fetch_image, fetch_page
+from .fetch import (
+    PageTooLargeError,
+    check_url,
+    fetch,
+    fetch_image,
+    fetch_page,
+    resolve,
+)
 from .importer import NoRecipeError, page_meta_text, page_picture_urls, parse_recipe
 from .library import LibraryError
 from .social import (
@@ -30,6 +38,7 @@ from .social import (
     describe_answer,
     has_oembed,
     is_login_page,
+    is_post_address,
     is_short_link,
     oembed_text,
     oembed_url,
@@ -58,6 +67,7 @@ ISSUE_NO_DESCRIPTION = "missing"  # the description of a video could not be read
 
 EMBED_TIMEOUT = 10  # seconds for the oEmbed of a post
 PAGE_TIMEOUT = 15  # seconds for the page of a post
+RESOLVE_TIMEOUT = 10  # seconds for following a short link
 
 
 async def async_import_url(
@@ -185,13 +195,18 @@ async def _async_read_post(
     final = url
     loaded = False
     if is_short_link(url):
-        page, final = await _async_page(url, language)
-        loaded = True
+        # Only the redirect is wanted: platforms often refuse the page behind
+        # it, and their embed interfaces do not take short links.
+        final = await _async_resolve(url, language)
+        if final == url:
+            page, final = await _async_page(url, language)
+            loaded = True
     text, thumbnail = await _async_embed(final, language)
+    embedded = final
     if not loaded and (len(text) < MIN_POST_TEXT or not thumbnail):
         # The page names a preview text and picture for sharing.
         page, final = await _async_page(final, language)
-        if not text and page and final != url:
+        if not text and page and clean_post_url(final) != clean_post_url(embedded):
             text, thumbnail = await _async_embed(final, language)
     if len(text) < MIN_POST_TEXT and page:
         meta_text = await hass.async_add_executor_job(page_meta_text, page)
@@ -224,6 +239,31 @@ async def _async_read_post(
         hass, store, pictures, final, language
     )
     return draft
+
+
+async def _async_resolve(url: str, language: str) -> str:
+    """Return the post that a short link leads to, or the link if it fails.
+
+    Nothing is loaded from the post itself. A link that has expired often
+    leads to the home page of the platform, which is no post.
+    """
+    try:
+        target = await resolve(
+            url, language, timeout=RESOLVE_TIMEOUT, stop=is_post_address
+        )
+    except LibraryError as err:
+        _LOGGER.info("The short link %s was not followed: %s", url, err)
+        return url
+    if not is_post_address(target):
+        parts = urlsplit(target)
+        _LOGGER.info(
+            "The short link %s leads to %s%s, which is no post (expired?)",
+            url,
+            parts.hostname,
+            parts.path,
+        )
+        return url
+    return target
 
 
 async def _async_embed(url: str, language: str) -> tuple[str, str]:

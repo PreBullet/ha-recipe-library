@@ -130,6 +130,21 @@ def is_short_link(url: str) -> bool:
     )
 
 
+def is_post_address(url: str) -> bool:
+    """Return whether an address names a post of a known platform.
+
+    A short link, a login page or the home page of a platform do not.
+    """
+    parts = _split(url)
+    return (
+        parts is not None
+        and platform(url) is not None
+        and bool(parts[1].strip("/"))
+        and not is_short_link(url)
+        and not is_login_page(url)
+    )
+
+
 def is_login_page(url: str) -> bool:
     """Return whether an address is the login page of a platform."""
     parts = _split(url)

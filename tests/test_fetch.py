@@ -24,6 +24,7 @@ from custom_components.recipe_library.fetch import (
     fetch_image,
     fetch_page,
     is_public_address,
+    resolve,
 )
 from custom_components.recipe_library.library import MAX_SOURCE
 
@@ -662,3 +663,162 @@ async def test_a_picture_address_in_the_network_is_refused() -> None:
 )
 def test_decode_html(body: bytes, charset: str | None, expected: str) -> None:
     assert decode_html(body, charset) == expected
+
+
+# -- following redirects without loading the last page
+
+
+async def test_the_target_of_a_redirect_is_not_requested_when_it_is_wanted(
+    make_site: Callable[..., Any],
+) -> None:
+    async def start(request: web.Request) -> web.Response:
+        raise web.HTTPMovedPermanently("/@/video/1?_r=1")
+
+    site = await make_site({"/short": start, "/@/video/1": html_page()})
+    asked: list[str] = []
+
+    def stop(url: str) -> bool:
+        asked.append(url)
+        return "/video/" in url
+
+    target = await resolve(site.url("/short"), stop=stop)
+
+    assert target == site.url("/@/video/1?_r=1")
+    assert asked == [target]  # the first address is not asked about
+    assert [r.path for r in site.requests] == ["/short"]  # the post was not loaded
+
+
+async def test_every_step_of_a_chain_is_followed_until_it_is_wanted(
+    make_site: Callable[..., Any],
+) -> None:
+    async def first(request: web.Request) -> web.Response:
+        raise web.HTTPFound("/second")
+
+    async def second(request: web.Request) -> web.Response:
+        raise web.HTTPFound("/post")
+
+    site = await make_site({"/first": first, "/second": second, "/post": html_page()})
+
+    target = await resolve(site.url("/first"), stop=lambda url: url.endswith("/post"))
+
+    assert target == site.url("/post")
+    assert [r.path for r in site.requests] == ["/first", "/second"]
+
+
+async def test_without_a_wish_the_last_address_is_returned(
+    make_site: Callable[..., Any],
+) -> None:
+    async def start(request: web.Request) -> web.Response:
+        raise web.HTTPFound("/final")
+
+    site = await make_site({"/start": start, "/final": html_page()})
+
+    assert await resolve(site.url("/start")) == site.url("/final")
+    assert await resolve(site.url("/final")) == site.url("/final")
+
+
+async def test_what_is_not_wanted_is_followed_to_the_end(
+    make_site: Callable[..., Any],
+) -> None:
+    async def start(request: web.Request) -> web.Response:
+        raise web.HTTPFound("/home")
+
+    site = await make_site({"/start": start, "/home": html_page()})
+
+    target = await resolve(site.url("/start"), stop=lambda url: "/video/" in url)
+
+    assert target == site.url("/home")
+
+
+async def test_the_answer_of_the_last_address_is_not_read(
+    make_site: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(fetch_module, "MAX_PAGE_BYTES", 10)  # would be too large
+    site = await make_site({"/big": html_page("x" * 10000)})
+
+    assert await resolve(site.url("/big")) == site.url("/big")
+
+
+async def test_resolving_sends_a_plain_request_without_cookies(
+    make_site: Callable[..., Any],
+) -> None:
+    site = await make_site({"/page": html_page()})
+
+    await resolve(site.url("/page"), "de")
+
+    [request] = site.requests
+    assert request.headers["User-Agent"] == fetch_module.USER_AGENT
+    assert request.headers["Accept-Language"].startswith("de")
+    assert "Cookie" not in request.headers and "Referer" not in request.headers
+
+
+async def test_resolving_an_endless_redirect_is_stopped(
+    make_site: Callable[..., Any],
+) -> None:
+    async def loop(request: web.Request) -> web.Response:
+        raise web.HTTPFound("/loop")
+
+    site = await make_site({"/loop": loop})
+
+    with pytest.raises(FetchError):
+        await resolve(site.url("/loop"), stop=lambda url: False)
+    assert len(site.requests) == fetch_module.MAX_REDIRECTS + 1
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "http://10.0.0.5/admin",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://[::1]/",
+        "https://recipes.example:8123/",
+    ],
+)
+async def test_resolving_never_leads_into_the_network(
+    make_site: Callable[..., Any], target: str
+) -> None:
+    async def redirect(request: web.Request) -> web.Response:
+        raise web.HTTPFound(target)
+
+    site = await make_site({"/go": redirect})
+
+    # Not even when the target would be wanted.
+    with pytest.raises(BlockedUrlError):
+        await resolve(site.url("/go"), stop=lambda url: True)
+    assert len(site.requests) == 1
+
+
+async def test_resolving_refuses_odd_addresses() -> None:
+    for address in ("ftp://files.example/x", "https://user:pw@recipes.example/", ""):
+        with pytest.raises((InvalidUrlError, BlockedUrlError)):
+            await resolve(address)
+
+
+@pytest.mark.parametrize("status", [403, 404, 500])
+async def test_resolving_an_error_answer_is_a_fetch_error(
+    make_site: Callable[..., Any], status: int
+) -> None:
+    async def handler(request: web.Request) -> web.Response:
+        return web.Response(status=status)
+
+    site = await make_site({"/x": handler})
+
+    with pytest.raises(FetchError):
+        await resolve(site.url("/x"))
+
+
+async def test_resolving_a_redirect_without_target_is_an_error(
+    make_site: Callable[..., Any],
+) -> None:
+    async def broken(request: web.Request) -> web.Response:
+        return web.Response(status=302)
+
+    site = await make_site({"/go": broken})
+
+    with pytest.raises(FetchError):
+        await resolve(site.url("/go"))
+
+
+async def test_resolving_a_server_that_does_not_exist_is_a_fetch_error() -> None:
+    with pytest.raises(FetchError):
+        await resolve("http://does-not-exist.invalid/")
