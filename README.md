@@ -2,7 +2,7 @@
 
 Simple recipe library for Home Assistant: enter recipes, organise them with your own categories and browse them in a dashboard card. Recipes can be imported from web pages, from YouTube videos and from posts on Instagram, Facebook and X, and read by an AI from pasted text, screenshots and photos.
 
-> **Status: v0.7.2.** Storage, manual entry, photos, categories, search, filter, edit/delete, the dashboard card, the [import from web pages](#import-from-a-web-page), the [import from YouTube](#import-from-youtube), the [import from social media](#import-from-social-media) and the [import from text or a photo](#import-from-text-or-a-photo) work. The AI import needs an AI provider in Home Assistant, see [AI settings](#ai-settings). The YouTube import needs Google Gemini. **The social media import is new and has only been tested with simulated answers in the documented formats of the platforms, not against the live services, which can change or restrict their interfaces at any time. Please report how it works with your setup.**
+> **Status: v0.7.3.** Storage, manual entry, photos, categories, search, filter, edit/delete, the dashboard card, the [import from web pages](#import-from-a-web-page), the [import from YouTube](#import-from-youtube), the [import from social media](#import-from-social-media) and the [import from text or a photo](#import-from-text-or-a-photo) work. The AI import needs an AI provider in Home Assistant, see [AI settings](#ai-settings). The YouTube import needs Google Gemini. **The social media import is new and has only been tested with simulated answers in the documented formats of the platforms, not against the live services, which can change or restrict their interfaces at any time. Please report how it works with your setup.**
 
 ## What it is
 
@@ -50,7 +50,7 @@ type: custom:recipe-library-card
 
 | Option    | Default              | Description                                                              |
 | --------- | -------------------- | ------------------------------------------------------------------------ |
-| `title`   | `Recipes` / `Rezepte` | Heading of the card. Use your own text, or an empty string to hide it.   |
+| `title`   | `Recipes` / `Rezepte` | Heading of the card. Use your own text, or an empty string to hide it, then the top of the card holds only the search field. |
 | `columns` | `2`                  | Recipe tiles per row, 1 to 6.                                            |
 | `height`  | `min(78vh, 720px)`   | Card height: a number (pixels) or any CSS length such as `600px` or `70vh`. |
 
@@ -65,11 +65,13 @@ The card is available in English and German and uses your Home Assistant languag
 
 ## Using the library
 
-- **Add**: tap **+**. The next screen offers the ways to add a recipe: **Link** (import from a web page, a YouTube video or a social media post, see [Import from a web page](#import-from-a-web-page), [Import from YouTube](#import-from-youtube) and [Import from social media](#import-from-social-media)), **Manual** (the empty form, only the title is required) and **Text or photo** (an AI reads a pasted text, a screenshot or a photo, see [Import from text or a photo](#import-from-text-or-a-photo)).
+- **Add**: tap **+**. The next screen offers the ways to add a recipe (the back arrow of a form leads back to this choice, **Cancel** closes it): **Link** (import from a web page, a YouTube video or a social media post, see [Import from a web page](#import-from-a-web-page), [Import from YouTube](#import-from-youtube) and [Import from social media](#import-from-social-media)), **Manual** (the empty form, only the title is required) and **Text or photo** (an AI reads a pasted text, a screenshot or a photo, see [Import from text or a photo](#import-from-text-or-a-photo)).
 - **Photo**: in the edit form tap **Choose photo** (on a phone this offers the camera or the gallery). The photo is shrunk in your browser before it is uploaded, so large camera pictures are fine. Use **Change photo** or **Remove photo** later. Recipes without a photo show a neutral placeholder.
 - **Filter**: tap one or more category chips. A recipe has to match **all** selected categories. **All** clears the filter.
 - **Search**: finds text in the title, ingredients, notes and category names, together with the selected filters.
-- **Categories**: the tag button in the header opens the category list. There you can create, rename and delete categories. A rename applies immediately to all recipes and to the filter chips. Deleting a category only removes it from the recipes; the recipes stay. New categories can also be created while editing a recipe.
+- **Count**: the line above the recipes names what is shown and how many recipes there are, for example *All recipes · 10 saved*, or *Pasta · 3 of 10 recipes* while a filter or a search is active.
+- **Categories**: the tag button at the right end of the line above the recipes opens the category list. There you can create, rename and delete categories. A rename applies immediately to all recipes and to the filter chips. Deleting a category only removes it from the recipes; the recipes stay. New categories can also be created while editing a recipe.
+- **Source**: a recipe with a source shows it at the very bottom under its own heading, as a link to open if it is a web address, otherwise as plain text (for example a cookbook and a page).
 - **Edit / delete**: open a recipe and use the pencil or the bin. Deleting asks for confirmation.
 
 ## Theme and appearance
@@ -305,7 +307,9 @@ Bewusst nicht enthalten: Essensplaner, Einkaufslisten, Zeitstrahl, Zutaten-Daten
 
 **Abhängigkeiten:** keine zu anderen Karten oder Integrationen, keine Python-Pakete, Netzwerkzugriff nur beim Import (die eingegebene Webseite und ihr Foto, bei Social Media die Einbettungsdaten und Vorschau des Beitrags). Voraussetzung sind nur die Home-Assistant-Bordmittel `frontend`, `http` und `websocket_api`. Nur für den KI-Import wird optional ein KI-Anbieter mit AI-Task-Entität gebraucht (z. B. OpenAI, Google Gemini, Anthropic oder Ollama). Für Bilder muss die Entität Anhänge annehmen. Für YouTube-Videos braucht es die Integration *Google Generative AI* (Gemini).
 
-**Rezept hinzufügen:** Das Plus öffnet die Auswahl *Link* (Import von einer Webseite, einem YouTube-Video oder einem Social-Media-Beitrag), *Manuell* (leeres Formular) und *Text oder Bild* (eine KI liest einen eingefügten Text, einen Screenshot oder ein Foto).
+**Rezept hinzufügen:** Das Plus öffnet die Auswahl *Link* (Import von einer Webseite, einem YouTube-Video oder einem Social-Media-Beitrag), *Manuell* (leeres Formular) und *Text oder Bild* (eine KI liest einen eingefügten Text, einen Screenshot oder ein Foto). Der Zurück-Pfeil eines Formulars führt zurück zu dieser Auswahl, *Abbrechen* schließt sie.
+
+**Bedienung:** Das Kategorien-Symbol (Etikett) sitzt am rechten Ende der Zeile über den Rezepten. Diese Zeile nennt auch, was angezeigt wird und wie viele Rezepte es gibt, zum Beispiel *Alle Rezepte · 10 gespeichert* oder *Pasta · 3 von 10 Rezepten* bei Filter oder Suche. Mit `title: ""` bleibt oben nur das Suchfeld. Die Quelle eines Rezepts steht ganz unten unter einer eigenen Überschrift, als Link, wenn es eine Webadresse ist, sonst als Text.
 
 **Import von Webseiten:** Unter *Link* die Adresse einfügen (der Knopf im Feld fügt aus der Zwischenablage ein, wo der Browser das erlaubt). Das Rezept öffnet sich zum Prüfen im Bearbeiten-Formular und wird erst mit *Speichern* abgelegt. Gelesen werden die strukturierten Rezeptdaten (schema.org, JSON-LD), die die meisten Rezeptseiten für Suchmaschinen bereitstellen. Dafür wird **keine KI** benötigt. Hat eine Seite keine solchen Daten, liest sie eine KI, **sofern eine verfügbar ist** (gewählte oder bevorzugte AI-Task-Entität). Dann wird der sichtbare Text der Seite (höchstens 30.000 Zeichen) an deren Anbieter gesendet. Ohne verfügbare KI wird nichts gesendet, es kommt die Meldung, dass kein Rezept gefunden wurde. Nicht unterstützt: Seiten die das Rezept erst per JavaScript anzeigen oder automatische Abrufe blockieren, und Seiten im eigenen Netzwerk. Zum Schutz lädt der Home-Assistant-Server nur öffentliche Webseiten (nur http/https auf den Standardports, keine Adressen im eigenen Netzwerk oder von Home Assistant selbst, auch nicht über Weiterleitungen oder Hostnamen, Größen- und Zeitlimits). Das Foto der Seite wird mit übernommen, sofern es JPEG, PNG oder WebP bis 2 MB ist. Es wird aus den Rezeptdaten gelesen, ersatzweise aus dem Vorschaubild der Seite (`og:image`). Fehlt es trotzdem, nennt das Formular den Grund, und das Foto lässt sich selbst wählen.
 

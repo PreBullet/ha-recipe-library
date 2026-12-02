@@ -50,6 +50,7 @@ const STRINGS = {
     edit: "Edit",
     delete: "Delete",
     openSource: "Open source",
+    sourceTitle: "Source",
     servings: "{n} servings",
     ingredients: "Ingredients",
     steps: "Instructions",
@@ -193,6 +194,7 @@ const STRINGS = {
     edit: "Bearbeiten",
     delete: "Löschen",
     openSource: "Quelle öffnen",
+    sourceTitle: "Quelle",
     servings: "{n} Portionen",
     ingredients: "Zutaten",
     steps: "Zubereitung",
@@ -535,6 +537,8 @@ button { cursor: pointer; }
 .actions { display: flex; gap: 10px; margin-left: auto; }
 
 .search { position: relative; padding: 12px 16px 0; flex: none; }
+.search:first-child { padding-top: 16px; }
+.search:first-child svg { top: 29px; }
 .search svg { position: absolute; left: 30px; top: 25px; color: var(--rl-muted); pointer-events: none; }
 .field {
   display: block; width: 100%; min-height: 48px; padding: 0 16px; border: 0;
@@ -561,6 +565,8 @@ textarea.field { padding: 12px 16px; line-height: 24px; resize: vertical; min-he
 .chip.dashed { background: transparent; border: 1.5px dashed var(--rl-line); color: var(--rl-muted); padding-left: 14px; }
 .wrap { flex-wrap: wrap; overflow: visible; padding: 8px 0 0; }
 
+.list-head { display: flex; align-items: center; gap: 8px; padding-right: 12px; flex: none; }
+.list-head .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .label { padding: 14px 16px 8px; flex: none; font-size: 12px; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 500; color: var(--rl-muted); }
 .section { margin-top: 24px; font-size: 12px; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 500; color: var(--rl-muted); }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 24px; }
@@ -600,7 +606,8 @@ textarea.field { padding: 12px 16px; line-height: 24px; resize: vertical; min-he
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; padding: 0 18px;
   border: 0; border-radius: 999px; background: var(--rl-surface); text-decoration: none; color: var(--rl-text);
 }
-.source-text { margin-top: 12px; color: var(--rl-muted); overflow-wrap: anywhere; }
+.section + .pill-link { margin-top: 8px; }
+.source-text { margin-top: 8px; color: var(--rl-muted); overflow-wrap: anywhere; }
 .ing { padding: 10px 0; border-bottom: 1px solid var(--rl-line); overflow-wrap: anywhere; }
 .ing:last-child { border-bottom: 0; }
 .step { display: flex; gap: 14px; padding: 10px 0; }
@@ -965,7 +972,6 @@ class RecipeLibraryCard extends HTMLElement {
 
   _buildLibrary() {
     this._lib = {
-      subtitle: h("div", { class: "sub" }),
       chips: h("div", { class: "chips" }),
       label: h("div", { class: "label" }),
       grid: h("div", { class: "grid" }),
@@ -985,16 +991,18 @@ class RecipeLibraryCard extends HTMLElement {
       }),
     };
     const lib = this._lib;
+    const title = this._title();
     const nodes = [
-      h(
-        "div",
-        { class: "top" },
-        h("div", { class: "titles" }, h("div", { class: "h1" }, this._title()), lib.subtitle),
-        this._iconButton("tag", this._t("manageTags"), () => this._go({ name: "tags" })),
-      ),
+      // The head holds the search field. A title is only there if one is set.
+      title ? h("div", { class: "top" }, h("div", { class: "h1" }, title)) : null,
       h("div", { class: "search" }, icon("search", 20), lib.search),
       lib.chips,
-      lib.label,
+      h(
+        "div",
+        { class: "list-head" },
+        lib.label,
+        this._iconButton("tag", this._t("manageTags"), () => this._go({ name: "tags" })),
+      ),
       h("div", { class: "scroll", "data-scroll": "" }, lib.grid),
       h(
         "button",
@@ -1006,7 +1014,7 @@ class RecipeLibraryCard extends HTMLElement {
         },
         icon("plus", 26),
       ),
-    ];
+    ].filter(Boolean); // no title: null would become the text "null"
     this._refreshLibrary();
     return nodes;
   }
@@ -1035,12 +1043,6 @@ class RecipeLibraryCard extends HTMLElement {
         this._matches(recipe, needle),
     );
     const filtering = this._filter.size > 0 || needle !== "";
-
-    lib.subtitle.textContent = !this._loaded
-      ? ""
-      : filtering
-        ? this._t("filtered", { n: shown.length, total: recipes.length })
-        : this._t("saved", { n: recipes.length });
 
     const toggle = (id) => {
       if (this._filter.has(id)) this._filter.delete(id);
@@ -1079,10 +1081,15 @@ class RecipeLibraryCard extends HTMLElement {
       }),
     ]);
 
+    // The heading of the list says what is shown, and how many recipes there are.
     const names = [...this._filter].map((id) => this._tagById.get(id)?.name).filter(Boolean);
-    lib.label.textContent = names.length
-      ? `${names.join(" + ")} · ${this._recipes(shown.length)}`
-      : this._t("allRecipes");
+    const heading = names.length ? names.join(" + ") : this._t("allRecipes");
+    const count = !this._loaded
+      ? ""
+      : filtering
+        ? this._t("filtered", { n: shown.length, total: recipes.length })
+        : this._t("saved", { n: recipes.length });
+    lib.label.textContent = count ? `${heading} · ${count}` : heading;
 
     if (!this._loaded) {
       lib.grid.replaceChildren(
@@ -1187,19 +1194,6 @@ class RecipeLibraryCard extends HTMLElement {
       facts.length ? h("div", { class: "facts" }, facts) : null,
       tagChips.length ? h("div", { class: "chips wrap" }, tagChips) : null,
     ];
-    if (url) {
-      body.push(
-        h(
-          "a",
-          { class: "pill-link", href: url.href, target: "_blank", rel: "noopener noreferrer" },
-          this._t("openSource"),
-          h("span", { class: "fact" }, `(${url.hostname.replace(/^www\./, "")})`),
-          icon("link", 18),
-        ),
-      );
-    } else if (recipe.source) {
-      body.push(h("div", { class: "source-text" }, recipe.source));
-    }
     if (recipe.ingredients.length) {
       body.push(
         h("div", { class: "section" }, this._t("ingredients")),
@@ -1218,6 +1212,21 @@ class RecipeLibraryCard extends HTMLElement {
     }
     if (recipe.notes) {
       body.push(h("div", { class: "section" }, this._t("notes")), h("div", { class: "notes" }, recipe.notes));
+    }
+    // Last, with a heading: the source may be a link or any note typed in by hand.
+    if (recipe.source) {
+      body.push(
+        h("div", { class: "section" }, this._t("sourceTitle")),
+        url
+          ? h(
+              "a",
+              { class: "pill-link", href: url.href, target: "_blank", rel: "noopener noreferrer" },
+              this._t("openSource"),
+              h("span", { class: "fact" }, `(${url.hostname.replace(/^www\./, "")})`),
+              icon("link", 18),
+            )
+          : h("div", { class: "source-text" }, recipe.source),
+      );
     }
 
     const nodes = [
@@ -1297,8 +1306,8 @@ class RecipeLibraryCard extends HTMLElement {
 
   /* ---- add view: choose how to add a recipe ---- */
 
-  _startAdd() {
-    this._add = { mode: "link", url: "", text: "", picture: null, busy: false, error: null };
+  _startAdd(mode = "link") {
+    this._add = { mode, url: "", text: "", picture: null, busy: false, error: null };
     this._go({ name: "add" });
   }
 
@@ -1432,7 +1441,7 @@ class RecipeLibraryCard extends HTMLElement {
         type: "button",
         "aria-pressed": "false",
         disabled: s.busy,
-        onClick: () => this._startEdit(null),
+        onClick: () => this._startEdit(null, { fromAdd: s.mode }),
       },
       this._t("modeManual"),
     );
@@ -1631,10 +1640,11 @@ class RecipeLibraryCard extends HTMLElement {
 
   /* ---- edit view ---- */
 
-  _startEdit(recipe, { imported = false } = {}) {
+  _startEdit(recipe, { imported = false, fromAdd = null } = {}) {
     const saved = Boolean(recipe) && !imported; // an imported draft is not in the library yet
     this._draft = {
       id: saved ? recipe.id : null,
+      fromAdd, // the way chosen in the add view that led here, or null
       imported,
       ai: imported && Boolean(recipe?.ai),
       post: imported && Boolean(recipe?.post), // read from the text of a social media post
@@ -1660,10 +1670,15 @@ class RecipeLibraryCard extends HTMLElement {
     this._go({ name: "edit" });
   }
 
-  _leaveEdit() {
-    const id = this._draft?.id;
+  /** Leave the form. ``step`` goes back one step instead of leaving the whole add flow. */
+  _leaveEdit({ step = false } = {}) {
+    const { id, fromAdd } = this._draft || {};
     this._discardNewPhoto();
     this._draft = null;
+    if (step && fromAdd) {
+      this._startAdd(fromAdd); // the choice the recipe was started from
+      return;
+    }
     this._go(id && this._recipeById.has(id) ? { name: "recipe", id } : { name: "library" });
   }
 
@@ -1716,7 +1731,7 @@ class RecipeLibraryCard extends HTMLElement {
       h(
         "div",
         { class: "top" },
-        this._iconButton("back", this._t("back"), () => this._leaveEdit()),
+        this._iconButton("back", this._t("back"), () => this._leaveEdit({ step: true })),
         h("div", { class: "h1" }, d.id ? this._t("editRecipe") : this._t("newRecipe")),
       ),
       h(
