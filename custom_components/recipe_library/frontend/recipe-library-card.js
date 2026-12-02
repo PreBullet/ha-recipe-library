@@ -565,8 +565,10 @@ textarea.field { padding: 12px 16px; line-height: 24px; resize: vertical; min-he
 .chip.dashed { background: transparent; border: 1.5px dashed var(--rl-line); color: var(--rl-muted); padding-left: 14px; }
 .wrap { flex-wrap: wrap; overflow: visible; padding: 8px 0 0; }
 
-.list-head { display: flex; align-items: center; gap: 8px; padding-right: 12px; flex: none; }
-.list-head .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-bar { display: flex; align-items: flex-start; flex: none; }
+.chip-bar .chips { flex: 1; min-width: 0; }
+.chip-bar .icon-btn { margin: 10px 16px 0 8px; }
+.list-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .label { padding: 14px 16px 8px; flex: none; font-size: 12px; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 500; color: var(--rl-muted); }
 .section { margin-top: 24px; font-size: 12px; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 500; color: var(--rl-muted); }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 24px; }
@@ -973,7 +975,7 @@ class RecipeLibraryCard extends HTMLElement {
   _buildLibrary() {
     this._lib = {
       chips: h("div", { class: "chips" }),
-      label: h("div", { class: "label" }),
+      label: h("div", { class: "label list-label" }),
       grid: h("div", { class: "grid" }),
       search: h("input", {
         class: "field",
@@ -996,13 +998,14 @@ class RecipeLibraryCard extends HTMLElement {
       // The head holds the search field. A title is only there if one is set.
       title ? h("div", { class: "top" }, h("div", { class: "h1" }, title)) : null,
       h("div", { class: "search" }, icon("search", 20), lib.search),
-      lib.chips,
+      // The button for the categories stays next to the chips while they scroll.
       h(
         "div",
-        { class: "list-head" },
-        lib.label,
+        { class: "chip-bar" },
+        lib.chips,
         this._iconButton("tag", this._t("manageTags"), () => this._go({ name: "tags" })),
       ),
+      lib.label,
       h("div", { class: "scroll", "data-scroll": "" }, lib.grid),
       h(
         "button",
