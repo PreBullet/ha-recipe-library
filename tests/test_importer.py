@@ -506,3 +506,103 @@ def test_texts_are_cut_to_the_limits_of_the_library() -> None:
 def test_a_very_long_page_address_is_not_taken_as_source() -> None:
     url = "https://recipes.example/" + "a" * MAX_SOURCE
     assert parse(recipe(), url=url)["source"] == ""
+
+
+# -- the language of the recipe
+
+
+def page_with(head: str, html_tag: str = "<html>") -> str:
+    block = json.dumps(recipe())
+    script = f'<script type="application/ld+json">{block}</script>'
+    return f"{html_tag}<head>{head}{script}</head><body></body></html>"
+
+
+def language_of(page_text: str) -> str | None:
+    return parse_recipe(page_text, URL).get("language")
+
+
+@pytest.mark.parametrize(
+    ("in_language", "expected"),
+    [
+        ("en", "en"),
+        ("de-DE", "de"),
+        ("Deutsch", "de"),
+        ({"@type": "Language", "name": "English", "alternateName": "en"}, "en"),
+        ({"@type": "Language", "name": "French"}, "fr"),
+        (["de", "en"], "de"),
+        ([{"name": "unknown"}, "it"], "it"),
+    ],
+)
+def test_the_language_comes_from_the_recipe_data(in_language: object, expected) -> None:
+    assert parse(recipe(inLanguage=in_language)).get("language") == expected
+
+
+@pytest.mark.parametrize("in_language", ["", "unknown", 5, {"name": 5}, [], None])
+def test_a_language_that_cannot_be_read_is_left_out(in_language: object) -> None:
+    assert "language" not in parse(recipe(inLanguage=in_language))
+
+
+def test_a_page_without_any_language_has_none() -> None:
+    assert "language" not in parse(recipe())
+
+
+def test_the_language_of_the_recipe_data_wins_over_the_page() -> None:
+    page_text = page_with("", '<html lang="en">').replace(
+        '"Tomato pasta"', '"Tomato pasta", "inLanguage": "de"'
+    )
+    assert language_of(page_text) == "de"
+
+
+@pytest.mark.parametrize(
+    "tag",
+    [
+        '<html lang="de">',
+        "<html lang='de-CH'>",
+        '<HTML class="a" LANG="de">',
+        '<html xml:lang="de" xmlns="http://www.w3.org/1999/xhtml">',
+        "<html lang=de>",
+    ],
+)
+def test_the_language_comes_from_the_lang_of_the_page(tag: str) -> None:
+    assert language_of(page_with("", tag)) == "de"
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        '<meta property="og:locale" content="de_DE">',
+        '<meta http-equiv="content-language" content="de">',
+        '<meta name="language" content="German">',
+    ],
+)
+def test_the_language_comes_from_the_meta_data_of_the_page(head: str) -> None:
+    assert language_of(page_with(head)) == "de"
+
+
+def test_the_lang_of_the_page_wins_over_its_meta_data() -> None:
+    page_text = page_with(
+        '<meta property="og:locale" content="fr_FR">', '<html lang="de">'
+    )
+    assert language_of(page_text) == "de"
+
+
+def test_a_lang_that_says_nothing_falls_back_to_the_meta_data() -> None:
+    page_text = page_with(
+        '<meta property="og:locale" content="fr_FR">', '<html lang="">'
+    )
+    assert language_of(page_text) == "fr"
+
+
+def test_a_lang_attribute_of_another_tag_is_no_page_language() -> None:
+    page_text = page_with("", "<html>").replace(
+        "<body>", '<body><p lang="de">Hallo</p>'
+    )
+    assert language_of(page_text) is None
+
+
+def test_page_language_is_found_without_a_recipe() -> None:
+    from custom_components.recipe_library.importer import page_language
+
+    assert page_language('<html lang="es"><body>x</body></html>') == "es"
+    assert page_language("<html><body>x</body></html>") == ""
+    assert page_language("") == ""

@@ -18,6 +18,7 @@ from custom_components.recipe_library.const import (
     CONF_AI_IMAGE,
     CONF_AI_TEXT,
     CONF_AI_VIDEO,
+    CONF_LANGUAGE,
     DOMAIN,
 )
 
@@ -75,8 +76,8 @@ async def test_options_form_has_one_optional_field_per_job(hass: HomeAssistant) 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
     fields = {str(key): key for key in result["data_schema"].schema}
-    assert set(fields) == set(AI_JOBS)
-    # Optional: leaving a field empty means Home Assistant's default entity.
+    assert set(fields) == {CONF_LANGUAGE, *AI_JOBS}
+    # Optional: leaving a field empty means Home Assistant's default.
     assert all(isinstance(key, vol.Optional) for key in fields.values())
 
 
@@ -91,9 +92,10 @@ async def test_options_form_is_serializable_and_lists_only_ai_task_entities(
         result["data_schema"], custom_serializer=cv.custom_serializer
     )
 
-    assert {f["name"] for f in fields} == set(AI_JOBS)
+    assert {f["name"] for f in fields} == {CONF_LANGUAGE, *AI_JOBS}
     for field in fields:
-        assert field["selector"]["entity"]["domain"] == ["ai_task"]
+        if field["name"] != CONF_LANGUAGE:
+            assert field["selector"]["entity"]["domain"] == ["ai_task"]
 
 
 def test_the_options_flow_does_not_import_the_ai_task_component() -> None:
@@ -138,6 +140,7 @@ async def test_reopening_shows_the_saved_choice_and_allows_changes(
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert suggested(result["data_schema"]) == {
+        CONF_LANGUAGE: None,
         CONF_AI_TEXT: None,
         CONF_AI_IMAGE: "ai_task.vision_a",
         CONF_AI_VIDEO: "ai_task.video_a",
@@ -167,6 +170,64 @@ async def test_clearing_every_field_goes_back_to_the_default(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options == {}
     assert entity_for_job(entry.options, CONF_AI_IMAGE) is None
+
+
+async def test_the_preferred_language_is_stored_with_the_ai_choices(
+    hass: HomeAssistant,
+) -> None:
+    entry = await setup_entry(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_LANGUAGE: "de", CONF_AI_TEXT: "ai_task.text_model"}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {CONF_LANGUAGE: "de", CONF_AI_TEXT: "ai_task.text_model"}
+
+
+async def test_the_form_is_a_language_picker_with_native_names(
+    hass: HomeAssistant,
+) -> None:
+    entry = await setup_entry(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    fields = voluptuous_serialize.convert(
+        result["data_schema"], custom_serializer=cv.custom_serializer
+    )
+
+    language = next(f for f in fields if f["name"] == CONF_LANGUAGE)
+    assert language["selector"]["language"]["native_name"] is True
+
+
+async def test_reopening_shows_the_saved_language_and_it_can_be_cleared(
+    hass: HomeAssistant,
+) -> None:
+    entry = await setup_entry(hass, {CONF_LANGUAGE: "de"})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert suggested(result["data_schema"])[CONF_LANGUAGE] == "de"
+
+    # The frontend omits a cleared field: back to the language of Home Assistant.
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {}
+
+
+async def test_changing_the_language_does_not_reload_the_library(
+    hass: HomeAssistant,
+) -> None:
+    entry = await setup_entry(hass)
+    store = hass.data[DOMAIN]
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_LANGUAGE: "fr"}
+    )
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.data[DOMAIN] is store
 
 
 @pytest.mark.parametrize("entity_id", ["light.kitchen", "conversation.assistant"])
@@ -210,6 +271,6 @@ def test_every_field_has_a_label_and_a_description(language: str) -> None:
     form = texts["options"]["step"]["init"]
 
     assert form["title"] and form["description"]
-    assert set(form["data"]) == set(AI_JOBS)
-    assert set(form["data_description"]) == set(AI_JOBS)
+    assert set(form["data"]) == {CONF_LANGUAGE, *AI_JOBS}
+    assert set(form["data_description"]) == {CONF_LANGUAGE, *AI_JOBS}
     assert all(form["data"].values()) and all(form["data_description"].values())

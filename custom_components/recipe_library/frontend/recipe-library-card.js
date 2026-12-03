@@ -130,6 +130,20 @@ const STRINGS = {
       "Read by an AI from the text of the post, not from the video. AI can make mistakes and the text may be incomplete: please check the amounts and steps before you save.",
     descriptionHint:
       "The description of the video could not be loaded, so amounts that are only listed there may be missing. Copy the description and import it under Text or photo.",
+    translateTitle: "Translate the recipe?",
+    translateBody:
+      "The recipe seems to be written in “{from}”. Translate it into your preferred language, “{to}”?",
+    translateNote:
+      "An AI does the translation and the text of the recipe is sent to its provider. You can check the result before you save it.",
+    translateGo: "Translate",
+    translateKeep: "Keep original",
+    translating: "Translating…",
+    translatedHint:
+      "Translated from “{from}” to “{to}” by an AI. AI can make mistakes: please check the translation before you save.",
+    errTranslateFailed:
+      "The recipe could not be translated. You can try again or keep the original. The Home Assistant log has details.",
+    errTranslateTimeout:
+      "The AI took too long to translate the recipe. You can try again or keep the original.",
     fImportText: "Recipe text",
     phImportText: "Paste the recipe here, for example a caption, a copied web page or your own notes",
     fImportPicture: "Photo or screenshot (optional)",
@@ -274,6 +288,20 @@ const STRINGS = {
       "Von einer KI aus dem Text des Beitrags gelesen, nicht aus dem Video. KI kann sich irren und der Text kann unvollständig sein: bitte Mengen und Schritte vor dem Speichern prüfen.",
     descriptionHint:
       "Die Beschreibung des Videos konnte nicht geladen werden, Mengen, die nur dort stehen, können deshalb fehlen. Kopiere die Beschreibung und importiere sie unter Text oder Bild.",
+    translateTitle: "Rezept übersetzen?",
+    translateBody:
+      "Das Rezept scheint in der Sprache „{from}“ geschrieben zu sein. Soll es in deine bevorzugte Sprache „{to}“ übersetzt werden?",
+    translateNote:
+      "Die Übersetzung macht eine KI, und der Text des Rezepts wird dafür an ihren Anbieter gesendet. Du kannst das Ergebnis prüfen, bevor es gespeichert wird.",
+    translateGo: "Übersetzen",
+    translateKeep: "Original behalten",
+    translating: "Übersetze …",
+    translatedHint:
+      "Von einer KI aus „{from}“ nach „{to}“ übersetzt. KI kann sich irren: bitte die Übersetzung vor dem Speichern prüfen.",
+    errTranslateFailed:
+      "Das Rezept konnte nicht übersetzt werden. Du kannst es erneut versuchen oder das Original behalten. Das Home-Assistant-Protokoll nennt Details.",
+    errTranslateTimeout:
+      "Die KI hat zu lange für die Übersetzung gebraucht. Du kannst es erneut versuchen oder das Original behalten.",
     fImportText: "Rezepttext",
     phImportText: "Rezept hier einfügen, zum Beispiel eine Beschreibung, eine kopierte Webseite oder eigene Notizen",
     fImportPicture: "Foto oder Screenshot (optional)",
@@ -762,6 +790,15 @@ class RecipeLibraryCard extends HTMLElement {
     return text.replace(/\{(\w+)\}/g, (_m, name) => String(vars?.[name] ?? ""));
   }
 
+  /** The name of a language (given as a code) in the language of the card. */
+  _languageName(code) {
+    try {
+      return new Intl.DisplayNames([this._lang()], { type: "language" }).of(code) || String(code);
+    } catch (_err) {
+      return String(code);
+    }
+  }
+
   _recipes(n) {
     return this._t(n === 1 ? "recipes_one" : "recipes_other", { n });
   }
@@ -804,9 +841,9 @@ class RecipeLibraryCard extends HTMLElement {
       case "ai_no_attachments":
         return this._t("errAiNoAttachments");
       case "ai_timeout":
-        return this._t("errAiTimeout");
+        return this._t(context === "translate" ? "errTranslateTimeout" : "errAiTimeout");
       case "ai_failed":
-        return this._t("errAiFailed");
+        return this._t(context === "translate" ? "errTranslateFailed" : "errAiFailed");
       default:
         return this._t("errGeneric");
     }
@@ -887,6 +924,8 @@ class RecipeLibraryCard extends HTMLElement {
     this._confirm = null;
     if (view.name !== "tags") this._tagUi = null;
     if (view.name !== "add") {
+      // A question about a translation that is still open: nobody will save its picture.
+      if (this._add?.ask?.draft?.image) this._discardPhoto(this._add.ask.draft.image);
       this._add = null;
       this._importToken += 1; // an import that is still running is dropped
     }
@@ -1253,34 +1292,41 @@ class RecipeLibraryCard extends HTMLElement {
     return nodes;
   }
 
-  _dialog(title, text, error, confirmLabel, onConfirm, onCancel) {
-    const cancel = h("button", { class: "btn", type: "button", onClick: onCancel }, this._t("cancel"));
+  /**
+   * A question over the view. ``text`` is a text or a list of paragraphs. While ``busy`` the
+   * buttons are off and the dialog cannot be dismissed.
+   */
+  _dialog(title, text, error, confirmLabel, onConfirm, onCancel, options = {}) {
+    const { cancelLabel = this._t("cancel"), confirmClass = "danger", busy = false } = options;
+    const cancel = h("button", { class: "btn", type: "button", disabled: busy, onClick: onCancel }, cancelLabel);
     const scrim = h(
       "div",
       {
         class: "scrim",
+        tabindex: "-1",
         onClick: (event) => {
-          if (event.target === scrim) onCancel();
+          if (event.target === scrim && !busy) onCancel();
         },
         onKeydown: (event) => {
-          if (event.key === "Escape") onCancel();
+          if (event.key === "Escape" && !busy) onCancel();
         },
       },
       h(
         "div",
         { class: "dialog", role: "dialog", "aria-modal": "true", "aria-label": title },
         h("h2", null, title),
-        h("p", null, text),
-        error ? h("div", { class: "error" }, error) : null,
+        ...[text].flat().map((paragraph) => h("p", null, paragraph)),
+        error ? h("div", { class: "error", role: "alert" }, error) : null,
         h(
           "div",
           { class: "buttons" },
           cancel,
-          h("button", { class: "btn danger", type: "button", onClick: onConfirm }, confirmLabel),
+          h("button", { class: `btn ${confirmClass}`, type: "button", disabled: busy, onClick: onConfirm }, confirmLabel),
         ),
       ),
     );
-    queueMicrotask(() => cancel.focus({ preventScroll: true }));
+    // The safe answer has the focus. While busy nothing can be pressed, so the dialog itself does.
+    queueMicrotask(() => (busy ? scrim : cancel).focus?.({ preventScroll: true }));
     return scrim;
   }
 
@@ -1471,6 +1517,7 @@ class RecipeLibraryCard extends HTMLElement {
         els.go,
       ),
     ];
+    if (s.ask) nodes.push(this._buildTranslateDialog());
     this._refreshAdd();
     return nodes;
   }
@@ -1584,7 +1631,7 @@ class RecipeLibraryCard extends HTMLElement {
       if (draft?.image) this._discardPhoto(draft.image);
       return;
     }
-    this._startEdit(draft, { imported: true });
+    this._finishImport(draft);
   }
 
   async _runAiImport() {
@@ -1638,12 +1685,88 @@ class RecipeLibraryCard extends HTMLElement {
       this._refreshAdd();
       return;
     }
-    this._startEdit(draft, { imported: true });
+    this._finishImport(draft);
+  }
+
+  /** An import is done: ask about a translation if the server offers one, else open the draft. */
+  _finishImport(draft) {
+    const s = this._add;
+    const offer = draft?.translate;
+    if (!s || !offer?.from || !offer?.to) {
+      this._startEdit(draft, { imported: true });
+      return;
+    }
+    s.ask = { draft, busy: false, error: null };
+    s.busy = true; // nothing else can be started behind the question
+    s.error = null;
+    this._render();
+  }
+
+  _buildTranslateDialog() {
+    const ask = this._add.ask;
+    const { from, to } = ask.draft.translate;
+    return this._dialog(
+      this._t("translateTitle"),
+      [
+        this._t("translateBody", { from: this._languageName(from), to: this._languageName(to) }),
+        this._t("translateNote"),
+      ],
+      ask.error,
+      this._t(ask.busy ? "translating" : "translateGo"),
+      () => this._runTranslate(),
+      () => this._keepOriginal(),
+      { cancelLabel: this._t("translateKeep"), confirmClass: "primary", busy: ask.busy },
+    );
+  }
+
+  /** The user chose not to translate: the draft is opened as it was imported. */
+  _keepOriginal() {
+    const s = this._add;
+    const ask = s?.ask;
+    if (!ask || ask.busy) return;
+    s.ask = null; // the picture of the draft now belongs to the form
+    this._startEdit(ask.draft, { imported: true });
+  }
+
+  /** The user confirmed: an AI translates the draft, which is then opened. */
+  async _runTranslate() {
+    const s = this._add;
+    const ask = s?.ask;
+    if (!ask || ask.busy) return;
+    const token = this._importToken;
+    const draft = ask.draft;
+    ask.busy = true;
+    ask.error = null;
+    this._render();
+    let translated;
+    try {
+      translated = await this._hass.callWS({
+        type: `${WS}/import/translate`,
+        title: draft.title ?? "",
+        time: draft.time ?? "",
+        servings: draft.servings ?? "",
+        ingredients: draft.ingredients ?? [],
+        steps: draft.steps ?? [],
+        notes: draft.notes ?? "",
+      });
+    } catch (err) {
+      if (token !== this._importToken || this._add !== s || s.ask !== ask) return; // left meanwhile
+      ask.busy = false;
+      ask.error = this._errorText(err, "translate");
+      this._render();
+      return;
+    }
+    if (token !== this._importToken || this._add !== s || s.ask !== ask) return; // left meanwhile
+    s.ask = null;
+    this._startEdit(
+      { ...draft, ...translated },
+      { imported: true, translated: { from: draft.translate.from, to: draft.translate.to } },
+    );
   }
 
   /* ---- edit view ---- */
 
-  _startEdit(recipe, { imported = false, fromAdd = null } = {}) {
+  _startEdit(recipe, { imported = false, fromAdd = null, translated = null } = {}) {
     const saved = Boolean(recipe) && !imported; // an imported draft is not in the library yet
     this._draft = {
       id: saved ? recipe.id : null,
@@ -1651,6 +1774,7 @@ class RecipeLibraryCard extends HTMLElement {
       imported,
       ai: imported && Boolean(recipe?.ai),
       post: imported && Boolean(recipe?.post), // read from the text of a social media post
+      translated: imported ? translated : null, // {from, to} if an AI translated the draft
       title: recipe?.title ?? "",
       time: recipe?.time ?? "",
       servings: recipe?.servings ?? "",
@@ -1742,6 +1866,17 @@ class RecipeLibraryCard extends HTMLElement {
         { class: "scroll", "data-scroll": "" },
         d.imported
           ? h("div", { class: "info inline" }, icon("info", 20), this._t(d.post ? "postHint" : d.ai ? "aiHint" : "importedHint"))
+          : null,
+        d.translated
+          ? h(
+              "div",
+              { class: "info inline" },
+              icon("info", 20),
+              this._t("translatedHint", {
+                from: this._languageName(d.translated.from),
+                to: this._languageName(d.translated.to),
+              }),
+            )
           : null,
         d.imported && d.descriptionIssue
           ? h("div", { class: "info inline" }, icon("info", 20), this._t("descriptionHint"))

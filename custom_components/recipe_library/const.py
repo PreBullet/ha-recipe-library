@@ -23,6 +23,10 @@ IMAGES_DIRNAME = "recipe_library_images"
 IMAGE_URL_BASE = f"/api/{DOMAIN}/image"
 IMAGE_CLEANUP_MIN_AGE = 24 * 60 * 60  # seconds an unused upload is kept
 
+# Preferred language (option of the config entry): the language recipes are
+# kept in. An empty value means the language of Home Assistant.
+CONF_LANGUAGE = "language"
+
 # AI settings (options of the config entry). Each job can use its own AI Task
 # entity; an empty value means the preferred AI Task entity of Home Assistant
 # (Settings > System > AI).

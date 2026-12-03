@@ -14,7 +14,14 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from .const import CONF_AI_IMAGE, CONF_AI_TEXT, CONF_AI_VIDEO, DOMAIN, NAME
+from .const import (
+    CONF_AI_IMAGE,
+    CONF_AI_TEXT,
+    CONF_AI_VIDEO,
+    CONF_LANGUAGE,
+    DOMAIN,
+    NAME,
+)
 
 
 def _ai_task_selector() -> selector.EntitySelector:
@@ -29,10 +36,13 @@ def _ai_task_selector() -> selector.EntitySelector:
     return selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task"))
 
 
-def _ai_schema() -> vol.Schema:
-    """Return the AI settings form: one optional AI Task entity per job."""
+def _settings_schema() -> vol.Schema:
+    """Return the settings form: the preferred language and the AI Task entities."""
     return vol.Schema(
         {
+            vol.Optional(CONF_LANGUAGE): selector.LanguageSelector(
+                selector.LanguageSelectorConfig(native_name=True)
+            ),
             vol.Optional(CONF_AI_TEXT): _ai_task_selector(),
             vol.Optional(CONF_AI_IMAGE): _ai_task_selector(),
             vol.Optional(CONF_AI_VIDEO): _ai_task_selector(),
@@ -67,16 +77,16 @@ class RecipeLibraryConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class RecipeLibraryOptionsFlow(OptionsFlow):
-    """Choose which AI Task entity does which import job.
+    """Choose the preferred language and which AI Task entity does which job.
 
-    The choice is read when an import runs, so it can be changed at any time
-    without reloading the integration.
+    The choices are read when an import runs, so they can be changed at any
+    time without reloading the integration.
     """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show the AI settings and store them."""
+        """Show the settings and store them."""
         if user_input is not None:
             # A cleared field is missing from the input, so "nothing chosen"
             # is simply not stored and means Home Assistant's default.
@@ -85,6 +95,6 @@ class RecipeLibraryOptionsFlow(OptionsFlow):
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                _ai_schema(), self.config_entry.options
+                _settings_schema(), self.config_entry.options
             ),
         )

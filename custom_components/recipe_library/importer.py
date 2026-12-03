@@ -14,6 +14,7 @@ import re
 from typing import Any
 from urllib.parse import urljoin
 
+from .language import normalize as normalize_language
 from .library import (
     MAX_LINE,
     MAX_LINES,
@@ -71,6 +72,10 @@ _PAGE_PICTURE_KEYS = (
 # the description, most reliable first.
 _PAGE_TITLE_KEYS = ("og:title", "twitter:title")
 _PAGE_DESCRIPTION_KEYS = ("og:description", "twitter:description", "description")
+# Keys of the meta tags that name the language of a page.
+_PAGE_LANGUAGE_KEYS = ("og:locale", "content-language", "language")
+_HTML_TAG_RE = re.compile(r"<html\b[^>]*>", re.IGNORECASE)
+_MAX_HTML_TAG_AT = 20000  # the html tag is among the first characters of a page
 _DURATION_RE = re.compile(
     r"^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$",
     re.IGNORECASE,
@@ -350,6 +355,51 @@ def page_meta_text(page: str) -> str:
     return "\n".join(parts)
 
 
+def _recipe_language(recipe: dict[str, Any]) -> str:
+    """Return the language the recipe data names (``inLanguage``), or ``""``.
+
+    It is a code, the name of a language, or a ``Language`` object with both.
+    """
+    for value in _as_list(recipe.get("inLanguage")):
+        if isinstance(value, dict):
+            candidates = [value.get("alternateName"), value.get("name")]
+        else:
+            candidates = [value]
+        for candidate in candidates:
+            if language := normalize_language(candidate):
+                return language
+    return ""
+
+
+def page_language(page: str) -> str:
+    """Return the language a page names for itself, or ``""``.
+
+    That is the ``lang`` of the page, else the language of its preview data
+    (Open Graph) or the one of a ``Content-Language`` meta tag.
+    """
+    head = page[:_MAX_HEAD]
+    if match := _HTML_TAG_RE.search(head[:_MAX_HTML_TAG_AT]):
+        attributes = _attributes(match.group(0))
+        for key in ("lang", "xml:lang"):
+            if language := normalize_language(attributes.get(key)):
+                return language
+    for tag in _META_TAG_RE.findall(head)[:_MAX_META_TAGS]:
+        if tag[:5].lower() != "<meta":
+            continue
+        attributes = _attributes(tag)
+        key = (
+            attributes.get("property")
+            or attributes.get("name")
+            or attributes.get("http-equiv")
+            or ""
+        ).lower()
+        if key in _PAGE_LANGUAGE_KEYS and (
+            language := normalize_language(attributes.get("content"))
+        ):
+            return language
+    return ""
+
+
 def _picture_urls(
     recipe: dict[str, Any],
     by_id: dict[str, dict[str, Any]],
@@ -419,11 +469,14 @@ def parse_recipe(page: str, page_url: str) -> dict[str, Any]:
 
     The draft has the fields of a recipe (without tags and photo) plus
     ``image_urls``: the addresses of pictures to try, most likely one first
-    (empty if the page has none).
+    (empty if the page has none), and ``language`` if the page names one, which
+    is the language of the recipe data or else the one of the page.
     """
     recipes, by_id = _walk(_json_blocks(page))
     page_pictures = _page_pictures(page) if recipes else []
     for recipe in recipes:
         if draft := _draft(recipe, page_url, by_id, page_pictures):
+            if language := _recipe_language(recipe) or page_language(page):
+                draft["language"] = language
             return draft
     raise NoRecipeError("the page has no structured recipe data")

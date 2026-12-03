@@ -13,14 +13,16 @@
   "options": {
     "step": {
       "init": {
-        "title": "AI settings",
-        "description": "Choose which AI Task entity does which kind of import. Leave a field empty to use the preferred AI Task entity of Home Assistant (Settings > System > AI). The content you import is sent to the provider behind the entity you choose.",
+        "title": "Settings",
+        "description": "Choose the preferred language and which AI Task entity does which kind of import. Leave a field empty to use the default: the language of Home Assistant, or the preferred AI Task entity of Home Assistant (Settings > System > AI). The content you import is sent to the provider behind the entity you choose.",
         "data": {
+          "language": "Preferred language",
           "ai_text": "Websites and text",
           "ai_image": "Images and screenshots",
           "ai_video": "Videos"
         },
         "data_description": {
+          "language": "The language your recipes are kept in. After an import, a recipe in another language can be translated into it by an AI, but only after you confirm. Leave empty to use the language of Home Assistant.",
           "ai_text": "Reads recipes from web pages, posts on social media (Instagram, Facebook, X) and pasted text. Needs an entity that can generate data.",
           "ai_image": "Reads recipes from screenshots and photos, for example of a cookbook page. Needs an entity that accepts attachments.",
           "ai_video": "Reads YouTube links: Gemini watches the video itself, nothing is downloaded. Only works with an AI Task entity of the Google Generative AI integration (Gemini)."

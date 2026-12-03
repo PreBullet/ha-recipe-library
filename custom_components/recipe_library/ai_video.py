@@ -22,7 +22,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .ai_import import _options
+from .ai_import import _options, preferred_entity
 from .ai_recipe import (
     KIND_VIDEO,
     AiFailedError,
@@ -46,19 +46,6 @@ FALLBACK_MODEL = "models/gemini-2.5-flash"
 VIDEO_TIMEOUT = 180  # seconds; watching a long video takes a while
 
 
-def _preferred_entity(hass: HomeAssistant) -> str | None:
-    """Return the preferred AI Task entity of Home Assistant, if there is one."""
-    try:
-        from homeassistant.components.ai_task.const import (  # noqa: PLC0415
-            DATA_PREFERENCES,
-        )
-
-        entity_id = hass.data[DATA_PREFERENCES].gen_data_entity_id
-    except (ImportError, KeyError, AttributeError):
-        return None
-    return entity_id if isinstance(entity_id, str) and entity_id else None
-
-
 def _default_model() -> str:
     """Return the model the Google integration uses when nothing is chosen."""
     try:
@@ -76,7 +63,7 @@ def gemini_client(hass: HomeAssistant) -> tuple[Any, str]:
     The entity of the job *Videos* (or the preferred one of Home Assistant)
     has to belong to the Google Generative AI integration.
     """
-    entity_id = entity_for_job(_options(hass), CONF_AI_VIDEO) or _preferred_entity(hass)
+    entity_id = entity_for_job(_options(hass), CONF_AI_VIDEO) or preferred_entity(hass)
     entity = er.async_get(hass).async_get(entity_id) if entity_id else None
     if entity is None or entity.platform != GOOGLE_DOMAIN or not entity.config_entry_id:
         raise AiVideoUnavailableError("the entity for videos is not a Gemini entity")
