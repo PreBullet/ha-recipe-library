@@ -45,6 +45,7 @@ from .social import (
     platform,
 )
 from .storage import RecipeStore
+from .translation import preferred_language
 from .video import canonical_url, description_from_page, thumbnail_urls, youtube_id
 
 _LOGGER = logging.getLogger(__name__)
@@ -89,7 +90,8 @@ async def async_import_url(
     recipe or discards it, and a leftover is removed after 24 hours. Raises
     ``LibraryError`` with a code the card can show.
     """
-    language = hass.config.language
+    # Pages are asked for in the preferred language, many sites have a version.
+    language = preferred_language(hass)
     if video_id := youtube_id(url):
         gemini_client(hass)  # fails early, before anything is loaded
         description = await _async_description(video_id, language)

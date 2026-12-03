@@ -17,11 +17,13 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from .ai_import import async_import_text
+from .ai_import import async_import_text, async_translate
+from .ai_recipe import clean_for_translation
 from .const import DOMAIN, SIGNAL_CHANGED
 from .images import decode_upload
 from .library import LibraryError, NotFoundError, check_image_name
 from .storage import RecipeStore
+from .translation import preferred_language, with_offer
 from .web_import import async_import_url
 
 _LOGGER = logging.getLogger(__name__)
@@ -75,6 +77,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_image_discard,
         ws_import_url,
         ws_import_text,
+        ws_import_translate,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -287,7 +290,7 @@ async def ws_import_url(
     except LibraryError as err:
         connection.send_error(msg["id"], err.code, str(err))
         return
-    connection.send_result(msg["id"], draft)
+    connection.send_result(msg["id"], with_offer(hass, draft))
 
 
 @websocket_api.websocket_command(
@@ -316,4 +319,39 @@ async def ws_import_text(
     except LibraryError as err:
         connection.send_error(msg["id"], err.code, str(err))
         return
-    connection.send_result(msg["id"], draft)
+    connection.send_result(msg["id"], with_offer(hass, draft))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/import/translate",
+        vol.Required("title"): cv.string,
+        vol.Optional("time", default=""): cv.string,
+        vol.Optional("servings", default=""): cv.string,
+        vol.Optional("ingredients", default=list): [cv.string],
+        vol.Optional("steps", default=list): [cv.string],
+        vol.Optional("notes", default=""): cv.string,
+    }
+)
+@websocket_api.async_response
+async def ws_import_translate(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Translate the text of a recipe draft into the preferred language with an AI.
+
+    The card asks the user first, because the text goes to the provider of the
+    AI and the translation costs. The answer has ``title``, ``time``,
+    ``servings``, ``ingredients``, ``steps`` and ``notes`` translated and
+    ``language``, the language it was translated into. Nothing is saved.
+    """
+    if (store := _store_or_error(hass, connection, msg)) is None:
+        return
+    target = preferred_language(hass)
+    try:
+        recipe = clean_for_translation(msg)
+        async with store.import_slots:
+            translated = await async_translate(hass, recipe, target)
+    except LibraryError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    connection.send_result(msg["id"], {**translated, "language": target})

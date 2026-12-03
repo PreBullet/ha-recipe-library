@@ -68,6 +68,7 @@ def test_the_structure_is_understood_by_the_providers() -> None:
         "time",
         "servings",
         "notes",
+        "language",
     }
     assert schema["properties"]["title"]["type"] == "string"
     assert schema["properties"]["steps"] == {
@@ -117,6 +118,7 @@ async def test_a_text_is_read_by_the_preferred_entity(
         "time",
         "servings",
         "notes",
+        "language",
     ]
     # Nothing is saved and nobody is told about a change.
     assert before["recipes"] == []
