@@ -19,6 +19,7 @@ from custom_components.recipe_library.const import (
     CONF_AI_TEXT,
     CONF_AI_VIDEO,
     CONF_LANGUAGE,
+    CONF_TODO_LIST,
     DOMAIN,
 )
 
@@ -68,7 +69,9 @@ def test_entity_for_job_rejects_unknown_jobs() -> None:
 # -- the options form
 
 
-async def test_options_form_has_one_optional_field_per_job(hass: HomeAssistant) -> None:
+async def test_options_form_has_one_optional_field_per_setting(
+    hass: HomeAssistant,
+) -> None:
     entry = await setup_entry(hass)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
@@ -76,12 +79,12 @@ async def test_options_form_has_one_optional_field_per_job(hass: HomeAssistant) 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
     fields = {str(key): key for key in result["data_schema"].schema}
-    assert set(fields) == {CONF_LANGUAGE, *AI_JOBS}
+    assert set(fields) == {CONF_LANGUAGE, CONF_TODO_LIST, *AI_JOBS}
     # Optional: leaving a field empty means Home Assistant's default.
     assert all(isinstance(key, vol.Optional) for key in fields.values())
 
 
-async def test_options_form_is_serializable_and_lists_only_ai_task_entities(
+async def test_options_form_is_serializable_and_lists_only_the_right_entities(
     hass: HomeAssistant,
 ) -> None:
     """The frontend gets this structure, so it must serialize and filter."""
@@ -92,21 +95,44 @@ async def test_options_form_is_serializable_and_lists_only_ai_task_entities(
         result["data_schema"], custom_serializer=cv.custom_serializer
     )
 
-    assert {f["name"] for f in fields} == {CONF_LANGUAGE, *AI_JOBS}
-    for field in fields:
-        if field["name"] != CONF_LANGUAGE:
-            assert field["selector"]["entity"]["domain"] == ["ai_task"]
+    assert {f["name"] for f in fields} == {CONF_LANGUAGE, CONF_TODO_LIST, *AI_JOBS}
+    by_name = {f["name"]: f for f in fields}
+    for job in AI_JOBS:
+        assert by_name[job]["selector"]["entity"]["domain"] == ["ai_task"]
+    assert by_name[CONF_TODO_LIST]["selector"]["entity"]["domain"] == ["todo"]
 
 
-def test_the_options_flow_does_not_import_the_ai_task_component() -> None:
-    """Importing it needs packages of the conversation integration.
+async def test_the_form_offers_only_to_do_lists_that_can_take_items(
+    hass: HomeAssistant,
+) -> None:
+    """A list that cannot create items would only fail when it is used."""
+    from homeassistant.components.todo import TodoListEntityFeature  # noqa: PLC0415
 
-    They are not installed on every Home Assistant, which would break the
-    settings dialog.
+    entry = await setup_entry(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    fields = voluptuous_serialize.convert(
+        result["data_schema"], custom_serializer=cv.custom_serializer
+    )
+
+    todo = next(f for f in fields if f["name"] == CONF_TODO_LIST)
+    assert todo["selector"]["entity"]["filter"] == [
+        {"supported_features": [int(TodoListEntityFeature.CREATE_TODO_ITEM)]}
+    ]
+
+
+def test_the_ai_task_pickers_have_no_feature_filter() -> None:
+    """Such a filter makes Home Assistant import the ai_task component.
+
+    That needs packages of the conversation integration, which are not
+    installed on every Home Assistant, and would break the settings dialog.
+    The to-do picker may filter: the to-do component is always there.
     """
     source = (INTEGRATION / "config_flow.py").read_text()
     assert "components.ai_task" not in source
-    assert "supported_features" not in source
+    ai_picker = source.split("def _ai_task_selector")[1].split("def _todo_list")[0]
+    assert "supported_features" not in ai_picker
+    assert "filter=" not in ai_picker
 
 
 async def test_saving_stores_the_choice_per_job(hass: HomeAssistant) -> None:
@@ -141,6 +167,7 @@ async def test_reopening_shows_the_saved_choice_and_allows_changes(
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert suggested(result["data_schema"]) == {
         CONF_LANGUAGE: None,
+        CONF_TODO_LIST: None,
         CONF_AI_TEXT: None,
         CONF_AI_IMAGE: "ai_task.vision_a",
         CONF_AI_VIDEO: "ai_task.video_a",
@@ -271,6 +298,6 @@ def test_every_field_has_a_label_and_a_description(language: str) -> None:
     form = texts["options"]["step"]["init"]
 
     assert form["title"] and form["description"]
-    assert set(form["data"]) == {CONF_LANGUAGE, *AI_JOBS}
-    assert set(form["data_description"]) == {CONF_LANGUAGE, *AI_JOBS}
+    assert set(form["data"]) == {CONF_LANGUAGE, CONF_TODO_LIST, *AI_JOBS}
+    assert set(form["data_description"]) == {CONF_LANGUAGE, CONF_TODO_LIST, *AI_JOBS}
     assert all(form["data"].values()) and all(form["data_description"].values())

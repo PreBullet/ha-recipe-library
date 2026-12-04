@@ -19,6 +19,7 @@ from .const import (
     CONF_AI_TEXT,
     CONF_AI_VIDEO,
     CONF_LANGUAGE,
+    CONF_TODO_LIST,
     DOMAIN,
     NAME,
 )
@@ -36,13 +37,34 @@ def _ai_task_selector() -> selector.EntitySelector:
     return selector.EntitySelector(selector.EntitySelectorConfig(domain="ai_task"))
 
 
+def _todo_list_selector() -> selector.EntitySelector:
+    """Pick one to-do list that can take new items.
+
+    The filter only narrows the choice in the form, the backend checks the
+    domain only. A list that cannot take items is reported when it is used.
+    """
+    return selector.EntitySelector(
+        selector.EntitySelectorConfig(
+            domain="todo",
+            filter=selector.EntityFilterSelectorConfig(
+                supported_features=["todo.TodoListEntityFeature.CREATE_TODO_ITEM"]
+            ),
+        )
+    )
+
+
 def _settings_schema() -> vol.Schema:
-    """Return the settings form: the preferred language and the AI Task entities."""
+    """Return the settings form.
+
+    The preferred language, the to-do list for the shopping list and the AI
+    Task entities.
+    """
     return vol.Schema(
         {
             vol.Optional(CONF_LANGUAGE): selector.LanguageSelector(
                 selector.LanguageSelectorConfig(native_name=True)
             ),
+            vol.Optional(CONF_TODO_LIST): _todo_list_selector(),
             vol.Optional(CONF_AI_TEXT): _ai_task_selector(),
             vol.Optional(CONF_AI_IMAGE): _ai_task_selector(),
             vol.Optional(CONF_AI_VIDEO): _ai_task_selector(),
@@ -77,10 +99,11 @@ class RecipeLibraryConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class RecipeLibraryOptionsFlow(OptionsFlow):
-    """Choose the preferred language and which AI Task entity does which job.
+    """Choose the preferred language, the shopping list and the AI Task entities.
 
-    The choices are read when an import runs, so they can be changed at any
-    time without reloading the integration.
+    The choices are read when they are used, so they can be changed at any time
+    without reloading the integration. Open cards learn about a new shopping
+    list at once (see ``__init__``).
     """
 
     async def async_step_init(

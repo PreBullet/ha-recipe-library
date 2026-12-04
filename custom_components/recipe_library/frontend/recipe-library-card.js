@@ -96,6 +96,27 @@ const STRINGS = {
     errNameExists: "A category with this name already exists.",
     errLimit: "The size limit of the library is reached.",
     errGeneric: "Something went wrong. Please try again.",
+    shopButton: "Shopping list",
+    shopTitle: "Add to shopping list",
+    shopIntro:
+      "Choose the ingredients you need. Each one is added to “{list}” as an item of its own.",
+    shopAll: "Select all",
+    shopNone: "Select none",
+    shopAdd: "Add",
+    shopAdd_one: "Add {n} item",
+    shopAdd_other: "Add {n} items",
+    shopAdding: "Adding…",
+    shopClose: "Close",
+    shopDone_one: "{n} item was added to “{list}”.",
+    shopDone_other: "{n} items were added to “{list}”.",
+    shopPartial_one:
+      "{added} of {total} added. One item could not be added to “{list}”. It is still selected, so you can try again.",
+    shopPartial_other:
+      "{added} of {total} added. {failed} items could not be added to “{list}”. They are still selected, so you can try again.",
+    errTodoNotConfigured:
+      "No shopping list is chosen. Choose a to-do list in the settings of Recipe Library.",
+    errTodoUnavailable: "The shopping list is not available right now. Check it in Home Assistant.",
+    errTodoFailed: "The shopping list did not accept the items. Please try again.",
     fPhoto: "Photo",
     choosePhoto: "Choose photo",
     changePhoto: "Change photo",
@@ -254,6 +275,27 @@ const STRINGS = {
     errNameExists: "Eine Kategorie mit diesem Namen gibt es schon.",
     errLimit: "Die maximale Größe der Bibliothek ist erreicht.",
     errGeneric: "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+    shopButton: "Einkaufsliste",
+    shopTitle: "Zur Einkaufsliste hinzufügen",
+    shopIntro:
+      "Wähle die Zutaten, die du brauchst. Jede wird als eigener Eintrag zu „{list}“ hinzugefügt.",
+    shopAll: "Alle auswählen",
+    shopNone: "Keine auswählen",
+    shopAdd: "Hinzufügen",
+    shopAdd_one: "{n} Eintrag hinzufügen",
+    shopAdd_other: "{n} Einträge hinzufügen",
+    shopAdding: "Füge hinzu …",
+    shopClose: "Schließen",
+    shopDone_one: "{n} Eintrag wurde zu „{list}“ hinzugefügt.",
+    shopDone_other: "{n} Einträge wurden zu „{list}“ hinzugefügt.",
+    shopPartial_one:
+      "{added} von {total} hinzugefügt. Ein Eintrag konnte nicht zu „{list}“ hinzugefügt werden. Er ist weiter ausgewählt, du kannst es erneut versuchen.",
+    shopPartial_other:
+      "{added} von {total} hinzugefügt. {failed} Einträge konnten nicht zu „{list}“ hinzugefügt werden. Sie sind weiter ausgewählt, du kannst es erneut versuchen.",
+    errTodoNotConfigured:
+      "Es ist keine Einkaufsliste gewählt. Wähle in den Einstellungen von Recipe Library eine To-do-Liste.",
+    errTodoUnavailable: "Die Einkaufsliste ist gerade nicht verfügbar. Prüfe sie in Home Assistant.",
+    errTodoFailed: "Die Einkaufsliste hat die Einträge nicht angenommen. Bitte versuche es erneut.",
     fPhoto: "Foto",
     choosePhoto: "Foto wählen",
     changePhoto: "Foto ändern",
@@ -366,6 +408,7 @@ const ICONS = {
   image:
     '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
   paste: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/>',
+  cart: '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h2.7l2.4 11.2h10.6l2-8H6.2"/>',
 };
 
 /** An icon from the constant table above (never built from user content). */
@@ -385,7 +428,7 @@ const ISSUE_TEXTS = {
   download_failed: "imgFailed",
 };
 
-const PROPS = new Set(["value", "disabled", "type", "placeholder", "rows", "id"]);
+const PROPS = new Set(["value", "disabled", "type", "placeholder", "rows", "id", "checked"]);
 
 /**
  * Tiny DOM builder. Children that are strings become text nodes, so user
@@ -408,6 +451,11 @@ function h(tag, props, ...children) {
     el.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
   return el;
+}
+
+/** A line of text on one line, as the server makes it before it adds it to the to-do list. */
+function oneLine(text) {
+  return String(text).split(/\s+/).filter(Boolean).join(" ");
 }
 
 function hashOf(text) {
@@ -637,6 +685,9 @@ textarea.field { padding: 12px 16px; line-height: 24px; resize: vertical; min-he
   border: 0; border-radius: 999px; background: var(--rl-surface); text-decoration: none; color: var(--rl-text);
 }
 .section + .pill-link { margin-top: 8px; }
+.section-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+.section-bar .section { margin-top: 0; }
+.section-bar.has-action { margin-top: 10px; }
 .source-text { margin-top: 8px; color: var(--rl-muted); overflow-wrap: anywhere; }
 .ing { padding: 10px 0; border-bottom: 1px solid var(--rl-line); overflow-wrap: anywhere; }
 .ing:last-child { border-bottom: 0; }
@@ -657,6 +708,7 @@ textarea.field { padding: 12px 16px; line-height: 24px; resize: vertical; min-he
 }
 .btn.primary { flex: 1; background: var(--rl-accent); color: var(--rl-on-accent); font-weight: 500; }
 .btn.danger { background: var(--rl-danger); color: var(--rl-on-accent); font-weight: 500; }
+.btn.slim { min-height: 44px; padding: 0 16px; }
 .btn[disabled] { opacity: 0.6; cursor: default; }
 .new-tag { display: flex; gap: 8px; margin-top: 8px; }
 .new-tag .field { flex: 1; }
@@ -687,6 +739,15 @@ textarea.field { padding: 12px 16px; line-height: 24px; resize: vertical; min-he
 .dialog p { margin: 8px 0 0; color: var(--rl-muted); overflow-wrap: anywhere; }
 .dialog .buttons { display: flex; gap: 12px; margin-top: 20px; }
 .dialog .buttons .btn { flex: 1; }
+.dialog.tall { display: flex; flex-direction: column; max-height: 92%; min-height: 0; }
+.dialog.tall .buttons { flex: none; }
+.dialog.tall .error { flex: none; }
+.checklist { display: flex; flex-direction: column; min-height: 0; margin-top: 4px; }
+.check-head { flex: none; display: flex; justify-content: flex-end; }
+.checks { overflow-y: auto; min-height: 0; border-top: 1px solid var(--rl-line); border-bottom: 1px solid var(--rl-line); }
+.check-row { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 8px 0; cursor: pointer; overflow-wrap: anywhere; }
+.check-row + .check-row { border-top: 1px solid var(--rl-line); }
+.check-row input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--rl-accent); }
 .status { padding: 32px 20px; text-align: center; color: var(--rl-muted); }
 `;
 
@@ -716,6 +777,8 @@ class RecipeLibraryCard extends HTMLElement {
     this._add = null; // state of the add view
     this._importToken = 0; // changes when an import is cancelled or finished
     this._confirm = null;
+    this._shop = null; // state of the shopping list dialog
+    this._todoList = null; // entity id of the to-do list chosen in the settings
     this._tagUi = null;
     this._lib = null;
 
@@ -844,6 +907,12 @@ class RecipeLibraryCard extends HTMLElement {
         return this._t(context === "translate" ? "errTranslateTimeout" : "errAiTimeout");
       case "ai_failed":
         return this._t(context === "translate" ? "errTranslateFailed" : "errAiFailed");
+      case "todo_not_configured":
+        return this._t("errTodoNotConfigured");
+      case "todo_unavailable":
+        return this._t("errTodoUnavailable");
+      case "todo_failed":
+        return this._t("errTodoFailed");
       default:
         return this._t("errGeneric");
     }
@@ -886,6 +955,9 @@ class RecipeLibraryCard extends HTMLElement {
         this._tagCounts.set(id, (this._tagCounts.get(id) || 0) + 1);
       }
     }
+    this._todoList = snapshot?.settings?.todo_list || null;
+    // The list was taken out of the settings: nothing to send to any more.
+    if (!this._todoList && this._shop && !this._shop.busy) this._shop = null;
     this._loaded = true;
     this._loadError = null;
     for (const id of [...this._filter]) if (!this._tagById.has(id)) this._filter.delete(id);
@@ -922,6 +994,7 @@ class RecipeLibraryCard extends HTMLElement {
     }
     this._view = view;
     this._confirm = null;
+    this._shop = null;
     if (view.name !== "tags") this._tagUi = null;
     if (view.name !== "add") {
       // A question about a translation that is still open: nobody will save its picture.
@@ -1237,8 +1310,21 @@ class RecipeLibraryCard extends HTMLElement {
       tagChips.length ? h("div", { class: "chips wrap" }, tagChips) : null,
     ];
     if (recipe.ingredients.length) {
+      const shop = this._todoList
+        ? h(
+            "button",
+            { class: "btn slim", type: "button", onClick: () => this._openShop(recipe) },
+            icon("cart", 20),
+            this._t("shopButton"),
+          )
+        : null;
       body.push(
-        h("div", { class: "section" }, this._t("ingredients")),
+        h(
+          "div",
+          { class: shop ? "section-bar has-action" : "section-bar" },
+          h("div", { class: "section" }, this._t("ingredients")),
+          shop,
+        ),
         h("div", null, recipe.ingredients.map((line) => h("div", { class: "ing" }, line))),
       );
     }
@@ -1289,15 +1375,25 @@ class RecipeLibraryCard extends HTMLElement {
       h("div", { class: "scroll", "data-scroll": "" }, body),
     ];
     if (this._confirm?.type === "recipe") nodes.push(this._buildRecipeDialog(recipe));
+    else if (this._shop?.id === recipe.id) nodes.push(this._buildShopDialog(recipe));
     return nodes;
   }
 
   /**
    * A question over the view. ``text`` is a text or a list of paragraphs. While ``busy`` the
-   * buttons are off and the dialog cannot be dismissed.
+   * buttons are off and the dialog cannot be dismissed. ``body`` is more content below the text,
+   * ``tall`` lets the dialog scroll it, ``hideConfirm`` leaves only the cancel button.
    */
   _dialog(title, text, error, confirmLabel, onConfirm, onCancel, options = {}) {
-    const { cancelLabel = this._t("cancel"), confirmClass = "danger", busy = false } = options;
+    const {
+      cancelLabel = this._t("cancel"),
+      confirmClass = "danger",
+      busy = false,
+      body = null,
+      tall = false,
+      hideConfirm = false,
+      confirmDisabled = false,
+    } = options;
     const cancel = h("button", { class: "btn", type: "button", disabled: busy, onClick: onCancel }, cancelLabel);
     const scrim = h(
       "div",
@@ -1313,15 +1409,28 @@ class RecipeLibraryCard extends HTMLElement {
       },
       h(
         "div",
-        { class: "dialog", role: "dialog", "aria-modal": "true", "aria-label": title },
+        { class: tall ? "dialog tall" : "dialog", role: "dialog", "aria-modal": "true", "aria-label": title },
         h("h2", null, title),
         ...[text].flat().map((paragraph) => h("p", null, paragraph)),
+        body,
         error ? h("div", { class: "error", role: "alert" }, error) : null,
         h(
           "div",
           { class: "buttons" },
           cancel,
-          h("button", { class: `btn ${confirmClass}`, type: "button", disabled: busy, onClick: onConfirm }, confirmLabel),
+          hideConfirm
+            ? null
+            : h(
+                "button",
+                {
+                  class: `btn ${confirmClass}`,
+                  type: "button",
+                  "data-role": "confirm",
+                  disabled: busy || confirmDisabled,
+                  onClick: onConfirm,
+                },
+                confirmLabel,
+              ),
         ),
       ),
     );
@@ -1351,6 +1460,147 @@ class RecipeLibraryCard extends HTMLElement {
         this._render();
       },
     );
+  }
+
+  /* ---- shopping list: send ingredients to the to-do list chosen in the settings ---- */
+
+  /** The name of the chosen to-do list as Home Assistant shows it. */
+  _todoName() {
+    const id = this._todoList || "";
+    return this._hass?.states?.[id]?.attributes?.friendly_name || id;
+  }
+
+  _openShop(recipe) {
+    this._shop = {
+      id: recipe.id,
+      selected: new Set(recipe.ingredients.keys()), // all ingredients, the user unticks what is at home
+      busy: false,
+      error: null,
+      done: 0, // number of items added; 0 while the selection is shown
+    };
+    this._render();
+  }
+
+  _closeShop() {
+    this._shop = null;
+    this._render();
+  }
+
+  _buildShopDialog(recipe) {
+    const shop = this._shop;
+    const list = this._todoName();
+    const lines = recipe.ingredients;
+    const close = () => this._closeShop();
+    if (shop.done) {
+      const text = this._t(shop.done === 1 ? "shopDone_one" : "shopDone_other", { n: shop.done, list });
+      return this._dialog(this._t("shopTitle"), text, null, "", close, close, {
+        cancelLabel: this._t("shopClose"),
+        hideConfirm: true,
+      });
+    }
+    // The recipe may have been edited meanwhile: only ingredients that are still there count.
+    shop.selected = new Set([...shop.selected].filter((i) => i < lines.length));
+
+    let confirm = null;
+    const sync = () => {
+      const n = shop.selected.size;
+      if (confirm) {
+        confirm.disabled = shop.busy || n === 0;
+        confirm.textContent = shop.busy
+          ? this._t("shopAdding")
+          : n
+            ? this._t(n === 1 ? "shopAdd_one" : "shopAdd_other", { n })
+            : this._t("shopAdd");
+      }
+      toggle.textContent = this._t(n === lines.length ? "shopNone" : "shopAll");
+    };
+    const rows = lines.map((line, i) =>
+      h(
+        "label",
+        { class: "check-row" },
+        h("input", {
+          type: "checkbox",
+          checked: shop.selected.has(i),
+          disabled: shop.busy,
+          onChange: (event) => {
+            if (event.target.checked) shop.selected.add(i);
+            else shop.selected.delete(i);
+            sync();
+          },
+        }),
+        h("span", null, line),
+      ),
+    );
+    const toggle = h("button", {
+      class: "link-btn",
+      type: "button",
+      disabled: shop.busy,
+      onClick: () => {
+        shop.selected = shop.selected.size === lines.length ? new Set() : new Set(lines.keys());
+        rows.forEach((row, i) => (row.firstChild.checked = shop.selected.has(i)));
+        sync();
+      },
+    });
+    const body = h(
+      "div",
+      { class: "checklist" },
+      h("div", { class: "check-head" }, toggle),
+      h("div", { class: "checks", role: "group", "aria-label": this._t("ingredients") }, rows),
+    );
+
+    const scrim = this._dialog(
+      this._t("shopTitle"),
+      this._t("shopIntro", { list }),
+      shop.error,
+      "",
+      () => this._sendShop(recipe),
+      close,
+      { confirmClass: "primary", busy: shop.busy, body, tall: true },
+    );
+    confirm = scrim.querySelector('[data-role="confirm"]');
+    sync();
+    return scrim;
+  }
+
+  async _sendShop(recipe) {
+    const shop = this._shop;
+    if (!shop || shop.busy || !shop.selected.size) return;
+    const chosen = [...shop.selected].sort((a, b) => a - b);
+    const items = chosen.map((i) => oneLine(recipe.ingredients[i]));
+    shop.busy = true;
+    shop.error = null;
+    this._render();
+    try {
+      const result = await this._hass.callWS({ type: `${WS}/todo/add`, items });
+      if (this._shop !== shop) return; // closed or left meanwhile
+      const failed = result?.failed ?? [];
+      shop.busy = false;
+      if (!failed.length) {
+        shop.done = result?.added ?? items.length;
+      } else {
+        // Only what the list did not take stays selected, so one tap tries again.
+        const left = new Map();
+        for (const item of failed) left.set(item, (left.get(item) || 0) + 1);
+        shop.selected = new Set(
+          chosen.filter((_i, n) => {
+            const count = left.get(items[n]) || 0;
+            if (count) left.set(items[n], count - 1);
+            return count > 0;
+          }),
+        );
+        shop.error = this._t(failed.length === 1 ? "shopPartial_one" : "shopPartial_other", {
+          added: items.length - failed.length,
+          total: items.length,
+          failed: failed.length,
+          list: this._todoName(),
+        });
+      }
+    } catch (err) {
+      if (this._shop !== shop) return;
+      shop.busy = false;
+      shop.error = this._errorText(err);
+    }
+    this._render();
   }
 
   /* ---- add view: choose how to add a recipe ---- */

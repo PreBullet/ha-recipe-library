@@ -24,6 +24,9 @@ from custom_components.recipe_library.const import (
 )
 from custom_components.recipe_library.images import MAX_IMAGE_BYTES
 
+# What a subscriber gets as settings while nothing is chosen in the options.
+NO_SETTINGS = {"settings": {"todo_list": None}}
+
 
 async def setup_integration(hass: HomeAssistant) -> MockConfigEntry:
     """Set up the integration with a config entry."""
@@ -79,13 +82,13 @@ async def test_recipe_and_tag_flow(hass: HomeAssistant, hass_ws_client) -> None:
     await setup_integration(hass)
     client = await hass_ws_client(hass)
 
-    assert await subscribe(client) == {"tags": [], "recipes": []}
+    assert await subscribe(client) == {"tags": [], "recipes": [], **NO_SETTINGS}
 
     # Create a tag, then a recipe that uses it.
     response = await call(client, "tag/create", name="Pasta")
     assert response["success"]
     tag = response["result"]
-    assert client.events == [{"tags": [tag], "recipes": []}]
+    assert client.events == [{"tags": [tag], "recipes": [], **NO_SETTINGS}]
 
     response = await call(
         client,
@@ -172,7 +175,7 @@ async def test_available_to_non_admin_users(
     await setup_integration(hass)
     client = await hass_ws_client(hass, hass_read_only_access_token)
 
-    assert await subscribe(client) == {"tags": [], "recipes": []}
+    assert await subscribe(client) == {"tags": [], "recipes": [], **NO_SETTINGS}
     response = await call(client, "recipe/save", title="Von einem Nutzer")
     assert response["success"]
     assert [r["title"] for r in client.events[-1]["recipes"]] == ["Von einem Nutzer"]
