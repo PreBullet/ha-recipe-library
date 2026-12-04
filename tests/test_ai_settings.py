@@ -84,10 +84,46 @@ async def test_options_form_has_one_optional_field_per_setting(
     assert all(isinstance(key, vol.Optional) for key in fields.values())
 
 
-async def test_options_form_is_serializable_and_lists_only_the_right_entities(
-    hass: HomeAssistant,
-) -> None:
-    """The frontend gets this structure, so it must serialize and filter."""
+def frontend_offers(selector: dict, entity_id: str, features: int) -> bool:
+    """Whether the Home Assistant frontend offers an entity in an entity picker.
+
+    Mirrors ``ha-selector-entity`` as shipped in 2026.x: a ``domain`` next to the
+    selector is moved into a filter only if there is no filter yet, so with a
+    filter only the filter counts. An entry of the filter matches if the entity
+    is of one of its domains and supports one of its features.
+    """
+    filters = selector.get("filter")
+    if filters is None:
+        filters = [{"domain": selector["domain"]}] if "domain" in selector else []
+    if isinstance(filters, dict):
+        filters = [filters]
+    if not filters:
+        return True
+    domain = entity_id.split(".")[0]
+    return any(
+        (not f.get("domain") or domain in f["domain"])
+        and (
+            not f.get("supported_features")
+            or any(features & bit for bit in f["supported_features"])
+        )
+        for f in filters
+    )
+
+
+# An installation with a few of everything: (entity id, supported_features).
+ENTITIES = [
+    ("light.kitchen", 1),  # bit 1 means something else for a light
+    ("sensor.temperature", 0),
+    ("todo.shopping", 15),  # can create items
+    ("todo.garden", 127),  # can create items
+    ("todo.read_only", 8),  # cannot create items
+    ("ai_task.provider_a", 3),
+    ("ai_task.provider_b", 1),
+]
+
+
+async def test_options_form_is_serializable(hass: HomeAssistant) -> None:
+    """The frontend gets this structure, so it must serialize."""
     entry = await setup_entry(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
@@ -96,16 +132,45 @@ async def test_options_form_is_serializable_and_lists_only_the_right_entities(
     )
 
     assert {f["name"] for f in fields} == {CONF_LANGUAGE, CONF_TODO_LIST, *AI_JOBS}
-    by_name = {f["name"]: f for f in fields}
+
+
+async def test_the_form_offers_only_the_right_entities(hass: HomeAssistant) -> None:
+    """What the user can pick, as the frontend works it out from the form."""
+    entry = await setup_entry(hass)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    fields = voluptuous_serialize.convert(
+        result["data_schema"], custom_serializer=cv.custom_serializer
+    )
+    by_name = {
+        f["name"]: f["selector"]["entity"]
+        for f in fields
+        if "entity" in f.get("selector", {})
+    }
+
+    def offered(field: str) -> list[str]:
+        return [
+            entity_id
+            for entity_id, features in ENTITIES
+            if frontend_offers(by_name[field], entity_id, features)
+        ]
+
+    # Only to-do lists, and only those that can take an item.
+    assert offered(CONF_TODO_LIST) == ["todo.shopping", "todo.garden"]
     for job in AI_JOBS:
-        assert by_name[job]["selector"]["entity"]["domain"] == ["ai_task"]
-    assert by_name[CONF_TODO_LIST]["selector"]["entity"]["domain"] == ["todo"]
+        assert offered(job) == ["ai_task.provider_a", "ai_task.provider_b"]
 
 
-async def test_the_form_offers_only_to_do_lists_that_can_take_items(
-    hass: HomeAssistant,
-) -> None:
-    """A list that cannot create items would only fail when it is used."""
+def test_the_frontend_model_notices_a_domain_next_to_a_filter() -> None:
+    """The mistake that offered every entity: ``domain`` beside ``filter``."""
+    broken = {"domain": ["todo"], "filter": [{"supported_features": [1]}]}
+    assert frontend_offers(broken, "light.kitchen", 1)  # wrongly offered
+    fixed = {"filter": [{"domain": ["todo"], "supported_features": [1]}]}
+    assert not frontend_offers(fixed, "light.kitchen", 1)
+    assert frontend_offers(fixed, "todo.shopping", 1)
+
+
+async def test_the_to_do_filter_names_the_feature_flag(hass: HomeAssistant) -> None:
+    """Items can only be added to a list that supports creating them."""
     from homeassistant.components.todo import TodoListEntityFeature  # noqa: PLC0415
 
     entry = await setup_entry(hass)
@@ -117,7 +182,10 @@ async def test_the_form_offers_only_to_do_lists_that_can_take_items(
 
     todo = next(f for f in fields if f["name"] == CONF_TODO_LIST)
     assert todo["selector"]["entity"]["filter"] == [
-        {"supported_features": [int(TodoListEntityFeature.CREATE_TODO_ITEM)]}
+        {
+            "domain": ["todo"],
+            "supported_features": [int(TodoListEntityFeature.CREATE_TODO_ITEM)],
+        }
     ]
 
 

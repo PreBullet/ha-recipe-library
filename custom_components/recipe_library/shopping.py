@@ -46,7 +46,9 @@ class TodoFailedError(LibraryError):
 def todo_list(options: Mapping[str, Any]) -> str | None:
     """Return the to-do list chosen in the options, or ``None`` for no choice."""
     value = options.get(CONF_TODO_LIST)
-    return value if isinstance(value, str) and value else None
+    # Only a to-do list counts: the form offers nothing else, but options can be
+    # edited elsewhere, and the card must not send ingredients to a light.
+    return value if isinstance(value, str) and value.startswith("todo.") else None
 
 
 def settings(hass: HomeAssistant) -> dict[str, Any]:

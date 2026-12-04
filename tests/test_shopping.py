@@ -45,6 +45,8 @@ async def setup_list(hass: HomeAssistant, **options) -> FakeTodoList:
         ({CONF_TODO_LIST: "todo.shopping_list"}, "todo.shopping_list"),
         ({}, None),
         ({CONF_TODO_LIST: ""}, None),
+        ({CONF_TODO_LIST: "light.kitchen"}, None),
+        ({CONF_TODO_LIST: "shopping"}, None),
         ({CONF_TODO_LIST: None}, None),
         ({CONF_TODO_LIST: 5}, None),
     ],
