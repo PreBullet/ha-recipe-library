@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFA23E"/>
+      <stop offset="1" stop-color="#EE4F2B"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#FFF1E3"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#bg)"/>
+  <!-- shadow under the book -->
+  <ellipse cx="128" cy="204" rx="86" ry="9" fill="#B8341A" opacity=".28"/>
+  <!-- cover -->
+  <path d="M30 86 C58 78 100 80 128 96 C156 80 198 78 226 86 V188 C198 180 156 182 128 198 C100 182 58 180 30 188 Z" fill="#B8341A" opacity=".55"/>
+  <!-- pages -->
+  <path d="M128 90 C106 74 74 72 42 80 V178 C74 170 106 172 128 188 Z" fill="url(#page)"/>
+  <path d="M128 90 C150 74 182 72 214 80 V178 C182 170 150 172 128 188 Z" fill="url(#page)"/>
+  <path d="M128 90 V188" stroke="#E9C8AE" stroke-width="3" stroke-linecap="round"/>
+  <!-- ingredient lines on the left page -->
+  <g fill="#EE4F2B">
+    <circle cx="64" cy="108" r="5"/>
+    <circle cx="64" cy="130" r="5"/>
+    <circle cx="64" cy="152" r="5"/>
+  </g>
+  <g stroke="#F3B28F" stroke-width="7" stroke-linecap="round">
+    <path d="M78 108 H108"/>
+    <path d="M78 130 H102"/>
+    <path d="M78 152 H106"/>
+  </g>
+  <!-- wooden spoon on the right page -->
+  <g transform="rotate(32 168 128)">
+    <path d="M168 126 V176" stroke="#C97B3B" stroke-width="9" stroke-linecap="round"/>
+    <ellipse cx="168" cy="108" rx="16" ry="22" fill="#E39A52"/>
+    <ellipse cx="168" cy="105" rx="9.5" ry="14" fill="#C97B3B" opacity=".55"/>
+  </g>
+  <!-- bookmark -->
+  <path d="M190 79 V112 L198 105 L206 112 V81 Z" fill="#EE4F2B"/>
+</svg>
