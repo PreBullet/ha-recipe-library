@@ -14,7 +14,7 @@ from typing import Any
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .ai_import import async_import_text, async_translate
@@ -22,6 +22,7 @@ from .ai_recipe import clean_for_translation
 from .const import DOMAIN, SIGNAL_CHANGED
 from .images import decode_upload
 from .library import LibraryError, NotFoundError, check_image_name
+from .shopping import async_add_items, clean_items, configured_list, settings
 from .storage import RecipeStore
 from .translation import preferred_language, with_offer
 from .web_import import async_import_url
@@ -78,6 +79,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_import_url,
         ws_import_text,
         ws_import_translate,
+        ws_todo_add,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -87,7 +89,11 @@ def async_register_commands(hass: HomeAssistant) -> None:
 def ws_subscribe(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Send all tags and recipes now and again after every change."""
+    """Send all tags and recipes and the settings now and after every change.
+
+    The event is the library snapshot, ``{"tags", "recipes"}``, plus
+    ``settings``: ``{"todo_list": <entity id of the shopping list or None>}``.
+    """
     if _store_or_error(hass, connection, msg) is None:
         return
 
@@ -95,9 +101,8 @@ def ws_subscribe(
     def _send_snapshot() -> None:
         current = _get_store(hass)
         if current is not None:
-            connection.send_message(
-                websocket_api.event_message(msg["id"], current.library.snapshot())
-            )
+            snapshot = {**current.library.snapshot(), "settings": settings(hass)}
+            connection.send_message(websocket_api.event_message(msg["id"], snapshot))
 
     connection.subscriptions[msg["id"]] = async_dispatcher_connect(
         hass, SIGNAL_CHANGED, _send_snapshot
@@ -355,3 +360,36 @@ async def ws_import_translate(
         connection.send_error(msg["id"], err.code, str(err))
         return
     connection.send_result(msg["id"], {**translated, "language": target})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/todo/add",
+        # The ingredients to put on the shopping list, one item each.
+        vol.Required("items"): [cv.string],
+    }
+)
+@websocket_api.async_response
+async def ws_todo_add(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Add ingredients to the shopping list chosen in the settings, one item each.
+
+    The card does not say which list: it is always the chosen one. The answer is
+    ``{"added": <count>, "failed": [<items the list did not take>]}``. It is an
+    error if no list is chosen (``todo_not_configured``), the chosen list is not
+    available (``todo_unavailable``) or takes none of the items (``todo_failed``).
+    """
+    if _store_or_error(hass, connection, msg) is None:
+        return
+    try:
+        entity_id = configured_list(hass)
+        items = clean_items(msg["items"])
+        # Like every command, this is open to all users, so the call carries no
+        # user (no permission check) and only points back to the request.
+        context = Context(parent_id=connection.context(msg).id)
+        result = await async_add_items(hass, entity_id, items, context)
+    except LibraryError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    connection.send_result(msg["id"], result)

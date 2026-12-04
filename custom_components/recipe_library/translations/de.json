@@ -14,15 +14,17 @@
     "step": {
       "init": {
         "title": "Einstellungen",
-        "description": "Lege die bevorzugte Sprache fest und welche AI-Task-Entität welche Art von Import übernimmt. Ein leeres Feld verwendet den Standard: die Sprache von Home Assistant bzw. die bevorzugte AI-Task-Entität von Home Assistant (Einstellungen > System > KI). Die importierten Inhalte werden an den Anbieter gesendet, der hinter der gewählten Entität steht.",
+        "description": "Lege die bevorzugte Sprache fest, die To-do-Liste für die Einkaufsliste und welche AI-Task-Entität welche Art von Import übernimmt. Ein leeres Feld verwendet den Standard: die Sprache von Home Assistant, keine Einkaufsliste bzw. die bevorzugte AI-Task-Entität von Home Assistant (Einstellungen > System > KI). Die importierten Inhalte werden an den Anbieter gesendet, der hinter der gewählten Entität steht.",
         "data": {
           "language": "Bevorzugte Sprache",
+          "todo_list": "Einkaufsliste",
           "ai_text": "Webseiten und Text",
           "ai_image": "Bilder und Screenshots",
           "ai_video": "Videos"
         },
         "data_description": {
           "language": "Die Sprache, in der deine Rezepte gespeichert werden. Nach einem Import kann ein Rezept in einer anderen Sprache von einer KI in diese Sprache übersetzt werden, aber nur nach deiner Bestätigung. Leer lassen, um die Sprache von Home Assistant zu verwenden.",
+          "todo_list": "Die To-do-Liste, an die die Zutaten eines Rezepts gesendet werden, zum Beispiel deine Einkaufsliste. Jede Zutat wird ein eigener Eintrag. Leer lassen, um den Einkaufslisten-Button im Rezept auszublenden.",
           "ai_text": "Liest Rezepte aus Webseiten, Beiträgen auf Social Media (Instagram, Facebook, X) und eingefügtem Text. Benötigt eine Entität, die Daten erzeugen kann.",
           "ai_image": "Liest Rezepte aus Screenshots und Fotos, zum Beispiel von einer Kochbuchseite. Benötigt eine Entität, die Anhänge akzeptiert.",
           "ai_video": "Liest YouTube-Links: Gemini schaut das Video selbst an, es wird nichts heruntergeladen. Funktioniert nur mit einer AI-Task-Entität der Integration Google Generative AI (Gemini)."

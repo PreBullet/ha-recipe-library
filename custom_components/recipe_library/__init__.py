@@ -18,10 +18,11 @@ from homeassistant.components import frontend
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
-from .const import CARD_FILENAME, CARD_URL, DOMAIN
+from .const import CARD_FILENAME, CARD_URL, DOMAIN, SIGNAL_CHANGED
 from .storage import RecipeStore
 from .views import RecipeImageView
 from .ws_api import async_register_commands
@@ -50,6 +51,14 @@ async def _async_register_card(hass: HomeAssistant) -> str:
     return url
 
 
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Send the settings to the open cards again: the shopping list may be new.
+
+    Nothing is reloaded, the other options are read when they are used.
+    """
+    async_dispatcher_send(hass, SIGNAL_CHANGED)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Recipe Library from a config entry."""
     store = RecipeStore(hass)
@@ -58,6 +67,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN] = store
 
     async_register_commands(hass)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
 
     card_url = await _async_register_card(hass)
     entry.async_on_unload(lambda: frontend.remove_extra_js_url(hass, card_url))
