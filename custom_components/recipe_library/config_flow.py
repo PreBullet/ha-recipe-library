@@ -40,15 +40,18 @@ def _ai_task_selector() -> selector.EntitySelector:
 def _todo_list_selector() -> selector.EntitySelector:
     """Pick one to-do list that can take new items.
 
-    The filter only narrows the choice in the form, the backend checks the
-    domain only. A list that cannot take items is reported when it is used.
+    The domain has to be part of the filter, not a setting of its own: as soon
+    as a selector has a filter, the Home Assistant frontend ignores a ``domain``
+    next to it and would offer every entity that supports the feature, lights
+    and all. The filter only narrows the choice in the form; a list that cannot
+    take items is reported when it is used.
     """
     return selector.EntitySelector(
         selector.EntitySelectorConfig(
-            domain="todo",
             filter=selector.EntityFilterSelectorConfig(
-                supported_features=["todo.TodoListEntityFeature.CREATE_TODO_ITEM"]
-            ),
+                domain="todo",
+                supported_features=["todo.TodoListEntityFeature.CREATE_TODO_ITEM"],
+            )
         )
     )
 
