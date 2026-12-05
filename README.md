@@ -7,6 +7,8 @@
   <a href="https://github.com/PreBullet/ha-recipe-library/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-F46A2E"></a>
   <a href="https://hacs.xyz"><img alt="HACS custom repository" src="https://img.shields.io/badge/HACS-custom-F46A2E"></a>
   <img alt="Home Assistant 2025.8 or newer" src="https://img.shields.io/badge/Home%20Assistant-2025.8%2B-F46A2E">
+  <a href="https://github.com/PreBullet/ha-recipe-library/actions/workflows/validate.yml"><img alt="Validate: HACS and hassfest" src="https://github.com/PreBullet/ha-recipe-library/actions/workflows/validate.yml/badge.svg"></a>
+  <a href="https://github.com/PreBullet/ha-recipe-library/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/PreBullet/ha-recipe-library/actions/workflows/tests.yml/badge.svg"></a>
 </p>
 
 **Recipe Library** is a simple recipe book for Home Assistant. Keep your recipes, sort them with your own categories and browse them in a card on your dashboard, with a photo for every recipe. Add recipes by hand or import them from web pages, YouTube videos and social media posts. An AI of your choice can also read pasted text, screenshots and photos of cookbook pages. Send the ingredients of a recipe to your shopping list with a tap.
