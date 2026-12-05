@@ -1,5 +1,10 @@
-# Test dependencies. pytest-homeassistant-custom-component also installs a
-# matching Home Assistant; the frontend package is needed because the
-# integration depends on the "frontend" component.
-pytest-homeassistant-custom-component
+# Test dependencies, pinned to the Home Assistant version the integration is
+# tested with (2026.2). Raise them together when you test a newer version.
+# pytest-homeassistant-custom-component also installs a matching Home Assistant.
+pytest-homeassistant-custom-component==0.13.316
+# The integration depends on the "frontend" component ...
 home-assistant-frontend
+# ... and the AI Task component, which the import tests load, needs these two.
+hassil==3.5.0
+home-assistant-intents==2026.1.28
+PyTurboJPEG==1.8.0
