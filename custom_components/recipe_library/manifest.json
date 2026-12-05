@@ -2,6 +2,10 @@
   "domain": "recipe_library",
   "name": "Recipe Library",
   "after_dependencies": ["google_generative_ai_conversation"],
+  "categories": [
+    "productivity_information.shopping_groceries",
+    "appliances_cleaning.cooking"
+  ],
   "codeowners": ["@PreBullet"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "websocket_api"],
@@ -11,5 +15,5 @@
   "issue_tracker": "https://github.com/PreBullet/ha-recipe-library/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "1.0.0"
+  "version": "1.0.1"
 }
