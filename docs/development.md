@@ -34,7 +34,7 @@ docs/                documentation and its pictures
 hacs.json            HACS metadata
 ```
 
-Run the tests:
+GitHub runs the tests, `ruff`, the HACS action and hassfest on every pull request (see `.github/workflows`). Run the tests yourself:
 
 ```
 pip install -r requirements_test.txt
