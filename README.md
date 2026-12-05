@@ -101,6 +101,14 @@ No meal planner, no shopping list of its own (the ingredients of a recipe can be
 - **The social media import is best effort.** Posts on Instagram and Facebook have been tried with real links and work. X has only been tested with simulated answers in the documented format. The platforms can change or close their interfaces at any time; **Text or photo** works for every source. Please [report](https://github.com/PreBullet/ha-recipe-library/issues) how it works with your setup. TikTok does not hand out descriptions and is not supported.
 - **Photos are served without a login** at an unguessable address, like the image upload of Home Assistant itself. Please do not upload pictures you consider private. See [Access, data and privacy](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/privacy.md).
 
+## Support the project
+
+Recipe Library is free and open source. If it makes your kitchen life easier, you can support its development through [GitHub Sponsors](https://github.com/sponsors/PreBullet):
+
+[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/PreBullet)
+
+A star on the repository, a bug report or a pull request helps just as much.
+
 ## How this was made
 
 This integration was created with the help of AI ("vibe coding"): the code, the tests and the documentation were written together with Claude (Anthropic), guided by the repository owner. It comes with unit and integration tests, but like any software it can contain mistakes. Please keep a backup of your Home Assistant before using it, and report problems as [issues](https://github.com/PreBullet/ha-recipe-library/issues). Pull requests are welcome.
