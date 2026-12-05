@@ -1,6 +1,7 @@
 {
   "domain": "recipe_library",
   "name": "Recipe Library",
+  "after_dependencies": ["google_generative_ai_conversation"],
   "codeowners": ["@PreBullet"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "websocket_api"],
