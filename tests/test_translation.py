@@ -8,8 +8,6 @@ import pytest
 from aiohttp import web
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import llm
-from voluptuous_openapi import convert
 
 from custom_components.recipe_library import ai_import
 from custom_components.recipe_library.const import (
@@ -25,6 +23,7 @@ from custom_components.recipe_library.translation import (
 )
 
 from .ai_fakes import RECIPE, FakeAI, never, setup_ai
+from .serialization import openapi
 from .test_ai_settings import setup_entry
 from .test_integration import call, subscribe
 from .test_web_import import recipe_json
@@ -346,10 +345,7 @@ async def test_a_recipe_is_translated_into_the_preferred_language(
 async def test_the_translation_is_understood_by_the_providers(
     hass: HomeAssistant, hass_ws_client, image_dir: Path
 ) -> None:
-    schema = convert(
-        ai_import._structure(ai_import.TRANSLATED_FIELDS),
-        custom_serializer=llm.selector_serializer,
-    )
+    schema = openapi(ai_import._structure(ai_import.TRANSLATED_FIELDS))
 
     assert schema["required"] == ["title", "ingredients", "steps"]
     assert set(schema["properties"]) == {
