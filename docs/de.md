@@ -32,6 +32,8 @@ Bewusst nicht enthalten: Essensplaner, eine eigene Einkaufsliste (Zutaten lassen
 
 **Fotos:** Im Bearbeiten-Formular lässt sich ein Foto wählen (am Handy Kamera oder Galerie). Es wird schon im Browser verkleinert und neu kodiert, dabei verschwinden Metadaten wie der Aufnahmeort. Achtung: Fotos werden unter einer zufälligen, nicht erratbaren URL **ohne Anmeldung** ausgeliefert (ein Bild-Tag im Browser kann die Home-Assistant-Anmeldung nicht mitsenden, wie bei der Bild-Funktion von Home Assistant selbst). Wer die genaue URL kennt, kann dieses eine Foto öffnen. Bitte keine privaten Bilder hochladen. Löscht man das Foto oder das Rezept, wird die Datei gelöscht.
 
+**Fehlersuche:** Die Seite *Troubleshooting* (englisch) erklärt die Meldungen der Karte, was bei „Einrichtung wird erneut versucht“ zu tun ist und wie man Protokoll und Diagnose (*Geräte & Dienste > Recipe Library > Diagnose herunterladen*, nur Zahlen, keine Rezepte) für einen Fehlerbericht nutzt. Wenn Home Assistant die Rezept-Datei nicht lesen kann, startet die Integration absichtlich nicht mit einer leeren Bibliothek und versucht es später erneut, damit deine Rezepte nicht überschrieben werden.
+
 **Daten:** gespeichert lokal in der Home-Assistant-Datei `.storage/recipe_library` und im Ordner `.storage/recipe_library_images/` (Fotos), beides enthalten in den normalen Backups.
 
 **Entstehung:** Diese Integration ist mit Hilfe von KI entstanden („Vibe-Coding“, zusammen mit Claude von Anthropic). Sie ist getestet, kann aber wie jede Software Fehler enthalten. Bitte vor der Nutzung ein Backup von Home Assistant anlegen.

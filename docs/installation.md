@@ -68,6 +68,8 @@ Open **Settings > Devices & services > Recipe Library > Configure** to choose:
 
 All of it is optional, and a change applies at once without a restart.
 
+Something does not work? See [Troubleshooting](troubleshooting.md).
+
 ## Updating
 
 HACS tells you about new versions. After an update restart Home Assistant and reload the browser page

@@ -92,7 +92,7 @@ The details are in [Requirements and dependencies](https://github.com/PreBullet/
 | [Using the library](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/usage.md) | [Web page](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/import-web.md) | [Language and translation](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/language-and-translation.md) | [WebSocket API](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/websocket-api.md) |
 | [Theme and appearance](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/theming.md) | [YouTube](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/import-youtube.md) | [Shopping list](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/shopping-list.md) | [Roadmap](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/roadmap.md) |
 | [Requirements](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/requirements.md) | [Social media](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/import-social.md) | | [Development](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/development.md) |
-| | [Text or photo](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/import-text-photo.md) | | [Deutsche Kurzfassung](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/de.md) |
+| [Troubleshooting](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/troubleshooting.md) | [Text or photo](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/import-text-photo.md) | | [Deutsche Kurzfassung](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/de.md) |
 
 ## What it deliberately is not
 
