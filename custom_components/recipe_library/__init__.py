@@ -1,8 +1,8 @@
 """The Recipe Library integration.
 
-A simple recipe library for Home Assistant: create recipes manually (imports
-from websites, videos and social media follow), add a photo, organise them with
-tags and browse them in a dashboard card.
+A simple recipe library for Home Assistant: create recipes by hand or import
+them from websites, videos, social media posts, text and photos, add a photo,
+organise them with tags and browse them in a dashboard card.
 
 The integration stores the recipes, offers a WebSocket API for the card and
 serves and registers the card itself, so no separate card installation and no
@@ -16,14 +16,14 @@ from pathlib import Path
 
 from homeassistant.components import frontend
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
 
 from .const import CARD_FILENAME, CARD_URL, DOMAIN, SIGNAL_CHANGED
-from .storage import RecipeStore
+from .storage import RecipeLibraryConfigEntry, RecipeStore
 from .views import RecipeImageView
 from .ws_api import async_register_commands
 
@@ -51,7 +51,9 @@ async def _async_register_card(hass: HomeAssistant) -> str:
     return url
 
 
-async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+async def _async_options_updated(
+    hass: HomeAssistant, entry: RecipeLibraryConfigEntry
+) -> None:
     """Send the settings to the open cards again: the shopping list may be new.
 
     Nothing is reloaded, the other options are read when they are used.
@@ -59,12 +61,21 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
     async_dispatcher_send(hass, SIGNAL_CHANGED)
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(
+    hass: HomeAssistant, entry: RecipeLibraryConfigEntry
+) -> bool:
     """Set up Recipe Library from a config entry."""
     store = RecipeStore(hass)
-    await store.async_load()
+    try:
+        await store.async_load()
+    except HomeAssistantError as err:
+        # Carrying on with an empty library would overwrite the recipes on the
+        # next save. Home Assistant tries again later instead.
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN, translation_key="storage_not_loaded"
+        ) from err
     await store.async_cleanup_images()
-    hass.data[DOMAIN] = store
+    entry.runtime_data = store
 
     async_register_commands(hass)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
@@ -72,16 +83,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     card_url = await _async_register_card(hass)
     entry.async_on_unload(lambda: frontend.remove_extra_js_url(hass, card_url))
 
-    # Still to come, in this order (see README roadmap):
-    #   import services: website, YouTube, TikTok/Instagram, text/image
     _LOGGER.debug("Recipe Library set up with %s", card_url)
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(
+    hass: HomeAssistant, entry: RecipeLibraryConfigEntry
+) -> bool:
     """Unload a config entry."""
-    store: RecipeStore | None = hass.data.pop(DOMAIN, None)
-    if store is not None:
-        # Delayed saves are written at shutdown, but not when only unloading.
-        await store.async_flush()
+    # Delayed saves are written at shutdown, but not when only unloading.
+    await entry.runtime_data.async_flush()
     return True

@@ -23,6 +23,7 @@ from custom_components.recipe_library.const import (
     STORAGE_KEY,
 )
 from custom_components.recipe_library.images import MAX_IMAGE_BYTES
+from custom_components.recipe_library.storage import async_get_store
 
 # What a subscriber gets as settings while nothing is chosen in the options.
 NO_SETTINGS = {"settings": {"todo_list": None}}
@@ -260,7 +261,7 @@ async def test_existing_storage_is_loaded(hass: HomeAssistant, hass_storage) -> 
         },
     }
     await setup_integration(hass)
-    library = hass.data[DOMAIN].library
+    library = async_get_store(hass).library
     assert [r["title"] for r in library.snapshot()["recipes"]] == ["Alt"]
 
 

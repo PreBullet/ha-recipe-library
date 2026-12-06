@@ -19,6 +19,7 @@ from custom_components.recipe_library.fetch import (
     NotHtmlError,
     PageTooLargeError,
 )
+from custom_components.recipe_library.storage import async_get_store
 
 from .ai_fakes import GEMINI_ANSWER, FakeAI, FakeGemini, never, setup_ai, setup_gemini
 from .test_ai_import import error_code
@@ -681,4 +682,4 @@ async def test_the_integration_still_loads_without_the_google_integration(
 ) -> None:
     entry = await setup_entry(hass)
     assert entry.state is ConfigEntryState.LOADED
-    assert DOMAIN in hass.data
+    assert async_get_store(hass) is not None

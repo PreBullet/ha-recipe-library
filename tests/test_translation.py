@@ -18,6 +18,7 @@ from custom_components.recipe_library.const import (
     DOMAIN,
     MAX_PARALLEL_IMPORTS,
 )
+from custom_components.recipe_library.storage import async_get_store
 from custom_components.recipe_library.translation import (
     preferred_language,
     with_offer,
@@ -339,7 +340,7 @@ async def test_a_recipe_is_translated_into_the_preferred_language(
     # Nothing is saved and nobody is told about a change.
     assert before["recipes"] == []
     assert client.events == []
-    assert hass.data[DOMAIN].library.snapshot()["recipes"] == []
+    assert async_get_store(hass).library.snapshot()["recipes"] == []
 
 
 async def test_the_translation_is_understood_by_the_providers(
@@ -541,7 +542,7 @@ async def test_translations_share_the_slots_of_the_imports(
     ai = FakeAI("Translator", answer=GERMAN)
     await setup_ai(hass, ai, preferred=ai)
     await setup_entry(hass, {CONF_LANGUAGE: "de"})
-    store = hass.data[DOMAIN]
+    store = async_get_store(hass)
     client = await hass_ws_client(hass)
     for _ in range(MAX_PARALLEL_IMPORTS):
         await store.import_slots.acquire()

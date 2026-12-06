@@ -15,6 +15,7 @@ from custom_components.recipe_library.library import (
     InvalidDataError,
     LimitError,
 )
+from custom_components.recipe_library.storage import async_get_store
 
 from .test_ai_settings import setup_entry
 from .test_integration import call, setup_integration, subscribe
@@ -121,7 +122,7 @@ async def test_open_cards_learn_when_the_choice_changes(
     hass: HomeAssistant, hass_ws_client
 ) -> None:
     entry = await setup_entry(hass)
-    store = hass.data[DOMAIN]
+    store = async_get_store(hass)
     client = await hass_ws_client(hass)
     await subscribe(client)
 
@@ -139,7 +140,7 @@ async def test_open_cards_learn_when_the_choice_changes(
         assert event["event"]["settings"] == {"todo_list": expected}
         # The recipes come along unchanged, nothing is reloaded.
         assert event["event"]["recipes"] == []
-        assert hass.data[DOMAIN] is store
+        assert async_get_store(hass) is store
 
 
 async def test_a_card_that_unsubscribed_hears_nothing_about_the_choice(

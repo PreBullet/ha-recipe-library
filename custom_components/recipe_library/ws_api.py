@@ -23,22 +23,18 @@ from .const import DOMAIN, SIGNAL_CHANGED
 from .images import decode_upload
 from .library import LibraryError, NotFoundError, check_image_name
 from .shopping import async_add_items, clean_items, configured_list, settings
-from .storage import RecipeStore
+from .storage import RecipeStore, async_get_store
 from .translation import preferred_language, with_offer
 from .web_import import async_import_url
 
 _LOGGER = logging.getLogger(__name__)
 
 
-def _get_store(hass: HomeAssistant) -> RecipeStore | None:
-    return hass.data.get(DOMAIN)
-
-
 def _store_or_error(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> RecipeStore | None:
     """Return the store, or answer with an error if the integration is unloaded."""
-    store = _get_store(hass)
+    store = async_get_store(hass)
     if store is None:
         connection.send_error(msg["id"], "not_loaded", "Recipe Library is not set up")
     return store
@@ -99,7 +95,7 @@ def ws_subscribe(
 
     @callback
     def _send_snapshot() -> None:
-        current = _get_store(hass)
+        current = async_get_store(hass)
         if current is not None:
             snapshot = {**current.library.snapshot(), "settings": settings(hass)}
             connection.send_message(websocket_api.event_message(msg["id"], snapshot))

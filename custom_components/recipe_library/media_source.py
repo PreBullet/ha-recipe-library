@@ -21,6 +21,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN, IMAGE_URL_BASE
 from .images import CONTENT_TYPES
+from .storage import async_get_store
 
 
 async def async_get_media_source(hass: HomeAssistant) -> MediaSource:
@@ -40,7 +41,7 @@ class RecipeMediaSource(MediaSource):
 
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
         """Return the file of a stored picture."""
-        store = self.hass.data.get(DOMAIN)
+        store = async_get_store(self.hass)
         name = item.identifier
         path = store.images.path(name) if store is not None else None
         if path is None or not await self.hass.async_add_executor_job(path.is_file):
