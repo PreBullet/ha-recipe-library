@@ -5,11 +5,9 @@ from pathlib import Path
 
 import pytest
 import voluptuous as vol
-import voluptuous_serialize
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
-from homeassistant.helpers import config_validation as cv
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.recipe_library.ai_settings import entity_for_job
@@ -23,6 +21,8 @@ from custom_components.recipe_library.const import (
     DOMAIN,
 )
 from custom_components.recipe_library.storage import async_get_store
+
+from .serialization import form_fields
 
 INTEGRATION = Path(__file__).parent.parent / "custom_components" / DOMAIN
 TRANSLATIONS = INTEGRATION / "translations"
@@ -128,9 +128,7 @@ async def test_options_form_is_serializable(hass: HomeAssistant) -> None:
     entry = await setup_entry(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
-    fields = voluptuous_serialize.convert(
-        result["data_schema"], custom_serializer=cv.custom_serializer
-    )
+    fields = form_fields(result["data_schema"])
 
     assert {f["name"] for f in fields} == {CONF_LANGUAGE, CONF_TODO_LIST, *AI_JOBS}
 
@@ -139,9 +137,7 @@ async def test_the_form_offers_only_the_right_entities(hass: HomeAssistant) -> N
     """What the user can pick, as the frontend works it out from the form."""
     entry = await setup_entry(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    fields = voluptuous_serialize.convert(
-        result["data_schema"], custom_serializer=cv.custom_serializer
-    )
+    fields = form_fields(result["data_schema"])
     by_name = {
         f["name"]: f["selector"]["entity"]
         for f in fields
@@ -177,9 +173,7 @@ async def test_the_to_do_filter_names_the_feature_flag(hass: HomeAssistant) -> N
     entry = await setup_entry(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
-    fields = voluptuous_serialize.convert(
-        result["data_schema"], custom_serializer=cv.custom_serializer
-    )
+    fields = form_fields(result["data_schema"])
 
     todo = next(f for f in fields if f["name"] == CONF_TODO_LIST)
     assert todo["selector"]["entity"]["filter"] == [
@@ -288,9 +282,7 @@ async def test_the_form_is_a_language_picker_with_native_names(
     entry = await setup_entry(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
-    fields = voluptuous_serialize.convert(
-        result["data_schema"], custom_serializer=cv.custom_serializer
-    )
+    fields = form_fields(result["data_schema"])
 
     language = next(f for f in fields if f["name"] == CONF_LANGUAGE)
     assert language["selector"]["language"]["native_name"] is True

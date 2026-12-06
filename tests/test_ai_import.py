@@ -11,9 +11,7 @@ from homeassistant.components import media_source
 from homeassistant.components.media_source import Unresolvable
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import llm
 from homeassistant.setup import async_setup_component
-from voluptuous_openapi import convert
 
 from custom_components.recipe_library import ai_import
 from custom_components.recipe_library.ai_recipe import MAX_TEXT
@@ -21,6 +19,7 @@ from custom_components.recipe_library.const import CONF_AI_IMAGE, CONF_AI_TEXT, 
 from custom_components.recipe_library.storage import async_get_store
 
 from .ai_fakes import RECIPE, FakeAI, never, setup_ai
+from .serialization import openapi
 from .test_ai_settings import setup_entry
 from .test_integration import call, subscribe
 from .test_web_import import JPEG, image_files, picture, recipe_page
@@ -59,7 +58,7 @@ def plain_page(body: str = BODY, head: str = ""):
 
 def test_the_structure_is_understood_by_the_providers() -> None:
     # Providers convert it like this (llm.selector_serializer).
-    schema = convert(ai_import._structure(), custom_serializer=llm.selector_serializer)
+    schema = openapi(ai_import._structure())
 
     assert schema["required"] == ["title", "ingredients", "steps"]
     assert set(schema["properties"]) == {
