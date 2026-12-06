@@ -31,5 +31,10 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "storage_not_loaded": {
+      "message": "Die gespeicherten Rezepte konnten nicht gelesen werden. Home Assistant versucht es später erneut; falls das bestehen bleibt, prüfe den Speicherordner von Home Assistant."
+    }
   }
 }

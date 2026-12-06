@@ -22,6 +22,7 @@ from custom_components.recipe_library.const import (
     CONF_TODO_LIST,
     DOMAIN,
 )
+from custom_components.recipe_library.storage import async_get_store
 
 INTEGRATION = Path(__file__).parent.parent / "custom_components" / DOMAIN
 TRANSLATIONS = INTEGRATION / "translations"
@@ -313,7 +314,7 @@ async def test_changing_the_language_does_not_reload_the_library(
     hass: HomeAssistant,
 ) -> None:
     entry = await setup_entry(hass)
-    store = hass.data[DOMAIN]
+    store = async_get_store(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     await hass.config_entries.options.async_configure(
@@ -322,7 +323,7 @@ async def test_changing_the_language_does_not_reload_the_library(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert hass.data[DOMAIN] is store
+    assert async_get_store(hass) is store
 
 
 @pytest.mark.parametrize("entity_id", ["light.kitchen", "conversation.assistant"])
@@ -345,7 +346,7 @@ async def test_changing_the_choice_does_not_reload_the_library(
 ) -> None:
     """The choice is read when an import runs, so the library keeps running."""
     entry = await setup_entry(hass)
-    store = hass.data[DOMAIN]
+    store = async_get_store(hass)
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     await hass.config_entries.options.async_configure(
@@ -354,7 +355,7 @@ async def test_changing_the_choice_does_not_reload_the_library(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert hass.data[DOMAIN] is store
+    assert async_get_store(hass) is store
 
 
 # -- translations

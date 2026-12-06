@@ -31,5 +31,10 @@
         }
       }
     }
+  },
+  "exceptions": {
+    "storage_not_loaded": {
+      "message": "The saved recipes could not be read. Home Assistant will try again; if this keeps happening, check the storage folder of Home Assistant."
+    }
   }
 }

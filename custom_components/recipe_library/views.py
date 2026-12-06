@@ -7,6 +7,7 @@ from homeassistant.components.http import KEY_HASS, HomeAssistantView
 
 from .const import DOMAIN, IMAGE_URL_BASE
 from .images import CONTENT_TYPES
+from .storage import async_get_store
 
 # The file name is a random 128 bit id, so nobody can guess a URL. A browser
 # cannot send the Home Assistant login with an <img> tag, which is why the
@@ -30,7 +31,7 @@ class RecipeImageView(HomeAssistantView):
     async def get(self, request: web.Request, filename: str) -> web.FileResponse:
         """Return the photo, or 404 for any unknown or invalid name."""
         hass = request.app[KEY_HASS]
-        store = hass.data.get(DOMAIN)
+        store = async_get_store(hass)
         path = store.images.path(filename) if store is not None else None
         if path is None or not await hass.async_add_executor_job(path.is_file):
             raise web.HTTPNotFound

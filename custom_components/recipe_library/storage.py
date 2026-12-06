@@ -6,11 +6,13 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import STORAGE_DIR, Store
 
 from .const import (
+    DOMAIN,
     IMAGE_CLEANUP_MIN_AGE,
     IMAGES_DIRNAME,
     MAX_PARALLEL_IMPORTS,
@@ -21,6 +23,8 @@ from .const import (
 )
 from .images import ImageStore
 from .library import RecipeLibrary
+
+type RecipeLibraryConfigEntry = ConfigEntry[RecipeStore]
 
 
 class RecipeStore:
@@ -69,3 +73,15 @@ class RecipeStore:
             self.library.used_images(),
             IMAGE_CLEANUP_MIN_AGE,
         )
+
+
+@callback
+def async_get_store(hass: HomeAssistant) -> RecipeStore | None:
+    """Return the store of the loaded config entry, or ``None`` if there is none.
+
+    The WebSocket commands, the photo view and the media source are registered
+    once and outlive a config entry, so they look the store up when they are
+    used. There is only one entry (a library per Home Assistant instance).
+    """
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    return entries[0].runtime_data if entries else None

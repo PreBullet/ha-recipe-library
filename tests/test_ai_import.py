@@ -18,6 +18,7 @@ from voluptuous_openapi import convert
 from custom_components.recipe_library import ai_import
 from custom_components.recipe_library.ai_recipe import MAX_TEXT
 from custom_components.recipe_library.const import CONF_AI_IMAGE, CONF_AI_TEXT, DOMAIN
+from custom_components.recipe_library.storage import async_get_store
 
 from .ai_fakes import RECIPE, FakeAI, never, setup_ai
 from .test_ai_settings import setup_entry
@@ -123,7 +124,7 @@ async def test_a_text_is_read_by_the_preferred_entity(
     # Nothing is saved and nobody is told about a change.
     assert before["recipes"] == []
     assert client.events == []
-    assert hass.data[DOMAIN].library.snapshot()["recipes"] == []
+    assert async_get_store(hass).library.snapshot()["recipes"] == []
 
 
 async def test_the_draft_can_be_saved_like_any_recipe(
@@ -412,7 +413,9 @@ async def test_the_media_source_resolves_stored_pictures(
 ) -> None:
     assert await async_setup_component(hass, "media_source", {})
     await setup_entry(hass)
-    name = await hass.async_add_executor_job(hass.data[DOMAIN].images.save, JPEG, "jpg")
+    name = await hass.async_add_executor_job(
+        async_get_store(hass).images.save, JPEG, "jpg"
+    )
 
     media = await media_source.async_resolve_media(
         hass, f"media-source://{DOMAIN}/{name}", None
@@ -446,7 +449,7 @@ async def test_the_media_source_is_empty_when_browsed(
 ) -> None:
     assert await async_setup_component(hass, "media_source", {})
     await setup_entry(hass)
-    await hass.async_add_executor_job(hass.data[DOMAIN].images.save, JPEG, "jpg")
+    await hass.async_add_executor_job(async_get_store(hass).images.save, JPEG, "jpg")
 
     folder = await media_source.async_browse_media(hass, f"media-source://{DOMAIN}")
 
@@ -458,7 +461,9 @@ async def test_the_media_source_resolves_nothing_when_unloaded(
 ) -> None:
     assert await async_setup_component(hass, "media_source", {})
     entry = await setup_entry(hass)
-    name = await hass.async_add_executor_job(hass.data[DOMAIN].images.save, JPEG, "jpg")
+    name = await hass.async_add_executor_job(
+        async_get_store(hass).images.save, JPEG, "jpg"
+    )
     assert await hass.config_entries.async_unload(entry.entry_id)
 
     with pytest.raises(Unresolvable):

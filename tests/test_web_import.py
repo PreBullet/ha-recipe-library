@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant
 from custom_components.recipe_library import fetch as fetch_module
 from custom_components.recipe_library import web_import
 from custom_components.recipe_library.const import DOMAIN
+from custom_components.recipe_library.storage import async_get_store
 
 from .test_integration import call, setup_integration, subscribe
 
@@ -113,7 +114,7 @@ async def test_import_does_not_save_anything(
     assert response["success"]
     assert before["recipes"] == []
     assert client.events == []  # nobody is told about a change
-    assert hass.data[DOMAIN].library.snapshot()["recipes"] == []
+    assert async_get_store(hass).library.snapshot()["recipes"] == []
 
 
 async def test_the_draft_can_be_saved_like_any_recipe(
