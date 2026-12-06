@@ -10,6 +10,7 @@ Everything about Recipe Library, step by step. New here? Start with **Installati
 | [Using the library](usage.md) | Adding recipes, photos, categories, search and filter, editing |
 | [Theme and appearance](theming.md) | How the card follows your Home Assistant theme |
 | [Requirements and dependencies](requirements.md) | What you need, what you do not, what is optional |
+| [Troubleshooting](troubleshooting.md) | Messages of the card, a library that will not start, logs, diagnostics, reporting a problem |
 
 ## Importing recipes
 

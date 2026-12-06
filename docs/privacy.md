@@ -9,4 +9,5 @@
 - **Photo privacy:** the card re-encodes every photo in the browser (longest side 960 px, JPEG). That removes metadata such as the camera, date and GPS location. The server additionally checks that an upload really is a JPEG, PNG or WebP image of at most 2 MB and serves it with headers that stop browsers from running it as anything else.
 - **Cleanup:** photos that no recipe uses (for example after an upload that was never saved) are removed at startup once they are older than 24 hours.
 - **Limits:** up to 1000 recipes and 100 categories, one photo per recipe, with length limits on all text fields.
+- **Diagnostics:** the diagnostics download has counts and flags only (version, number of recipes, categories and photos, the preferred language, and whether a shopping list and AI entities are chosen). It has no recipes, no category names, no entity ids and no addresses.
 - **No telemetry.**

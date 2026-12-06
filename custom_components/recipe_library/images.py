@@ -98,6 +98,16 @@ class ImageStore:
         if path is not None:
             path.unlink(missing_ok=True)
 
+    def count(self) -> int:
+        """Return the number of stored photos."""
+        if not self._dir.is_dir():
+            return 0
+        return sum(
+            1
+            for entry in self._dir.iterdir()
+            if IMAGE_NAME_RE.match(entry.name) and entry.is_file()
+        )
+
     def cleanup(self, keep: set[str], min_age: float) -> int:
         """Delete photos that are not in ``keep`` and older than ``min_age`` seconds.
 
