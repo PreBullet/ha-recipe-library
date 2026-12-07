@@ -33,6 +33,38 @@ jobs:
       - name: Coverage of every module
         run: python scripts/check_coverage.py
 
+  # The integration promises to work with the Home Assistant version in
+  # hacs.json. This job runs the tests with exactly that version, so a change
+  # that needs a newer one is found here and not by a user. It blocks a change.
+  minimum-home-assistant:
+    name: Tests with the oldest supported Home Assistant
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements_test_min.txt
+          python scripts/install_component_requirements.py frontend ai_task conversation todo media_source
+      - name: Check that this is the version hacs.json promises
+        run: |
+          python - <<'PY'
+          import json
+          from homeassistant.const import __version__
+
+          with open("hacs.json", encoding="utf-8") as file:
+              minimum = json.load(file)["homeassistant"]
+          assert __version__ == minimum, (
+              f"hacs.json promises {minimum}, but {__version__} is installed"
+          )
+          print(f"Testing with Home Assistant {__version__}")
+          PY
+      - name: Test
+        run: pytest -q
+
   # The tests above use the Home Assistant version pinned in
   # requirements_test.txt. This job takes the newest one, so a change in Home
   # Assistant shows up here before it reaches users. It never blocks a change.

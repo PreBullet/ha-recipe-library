@@ -1,0 +1,8 @@
+# Test dependencies for the oldest Home Assistant the integration supports:
+# 2025.8.0, the "homeassistant" value in hacs.json. The test package pins and
+# installs exactly that Home Assistant. When the minimum changes, change this
+# file, hacs.json and the README together (the CI job checks the first two).
+pytest-homeassistant-custom-component==0.13.269
+PyTurboJPEG
+# Home Assistant 2025.8 pins aiodns 3.5, which does not work with pycares 5.
+pycares<5

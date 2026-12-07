@@ -43,14 +43,28 @@ pip install -r requirements_test.txt
 pytest
 ```
 
-Every module has to be covered by at least 95 % of its lines (the level the Home Assistant quality scale asks for). The check runs in CI, and you can run it yourself:
+Every module has to be covered by more than 95 % of its lines (the level the Home Assistant quality scale asks for; exactly 95 % is not enough). The check runs in CI, and you can run it yourself:
 
 ```
 pytest --cov=custom_components.recipe_library --cov-report=json
 python scripts/check_coverage.py
 ```
 
-The tests use the Home Assistant version pinned in `requirements_test.txt`. A second job runs the same tests with the newest Home Assistant, once a week and on every change. It only warns and never blocks a pull request, so a change in Home Assistant is noticed early.
+The tests run against three Home Assistant versions:
+
+- **The version pinned in `requirements_test.txt`** is the main run, with lint and the coverage check.
+- **The oldest supported version** is the one in `hacs.json`, installed from `requirements_test_min.txt` (`pip install -r requirements_test_min.txt`, then `python scripts/install_component_requirements.py frontend ai_task conversation todo media_source`). It blocks a pull request: a change that needs a newer Home Assistant than promised is found here. The job also checks that the installed version is the one in `hacs.json`. To raise the minimum, change `hacs.json`, `requirements_test_min.txt`, the README and `docs/requirements.md` together.
+- **The newest version** runs once a week and on every change. It only warns and never blocks a pull request, so a change in Home Assistant is noticed early.
+
+## Releasing
+
+Before a release, check:
+
+1. The checks of `main` are green: Tests, and Validate (the HACS action and hassfest). The newest-Home-Assistant job does not block, so look at its result yourself; if it fails, find out why before you release.
+2. `version` in `custom_components/recipe_library/manifest.json` is the new version. The tag is `v` plus that version (`v1.2.3`), and the title of the release has no version number.
+3. The release notes say what changes for users.
+
+Then create the release from `main`.
 
 The card is plain JavaScript without a build step or dependencies, edit `frontend/recipe-library-card.js` directly. User content is only ever inserted as text, never as HTML.
 
