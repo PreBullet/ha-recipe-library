@@ -37,13 +37,21 @@ class RecipeStore:
             hass, STORAGE_VERSION, STORAGE_KEY, atomic_writes=True
         )
         self.library = RecipeLibrary()
+        # Whether an empty library is known to be really empty (see async_load).
+        self._empty_is_trusted = False
         self.images = ImageStore(Path(hass.config.path(STORAGE_DIR, IMAGES_DIRNAME)))
         # At most a few web imports run at the same time.
         self.import_slots = asyncio.Semaphore(MAX_PARALLEL_IMPORTS)
 
     async def async_load(self) -> None:
         """Load the library from storage."""
-        self.library = RecipeLibrary(await self._store.async_load())
+        stored = await self._store.async_load()
+        self.library = RecipeLibrary(stored)
+        # Home Assistant returns ``None`` if there is no data file yet and also
+        # if the file was corrupt: it renames that file and starts over. Both
+        # look like an empty library, but only a file that was read and lists no
+        # recipes, not even unreadable ones, shows that the library is empty.
+        self._empty_is_trusted = stored is not None and not stored.get("recipes")
 
     @callback
     def async_changed(self) -> None:
@@ -63,10 +71,13 @@ class RecipeStore:
     async def async_cleanup_images(self) -> None:
         """Delete old photo files that no recipe refers to.
 
-        Skipped for an empty library: if the data file could not be read, an
-        empty library must never lead to deleting all photos.
+        Only photos that no recipe uses, that are older than the grace period
+        and that carry the name of a stored photo are deleted. An empty library
+        is only cleaned up if it is known to be empty: without a data file, or
+        with a file Home Assistant could not read, all photos may still belong
+        to recipes that can be restored, so they are kept.
         """
-        if not self.library.snapshot()["recipes"]:
+        if not self._empty_is_trusted and not self.library.snapshot()["recipes"]:
             return
         await self._hass.async_add_executor_job(
             self.images.cleanup,

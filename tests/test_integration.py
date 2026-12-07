@@ -520,14 +520,34 @@ async def test_setup_removes_old_unused_photos(
     assert (image_dir / recent).exists()  # too new, may still be in a form
 
 
-async def test_setup_keeps_all_photos_when_the_library_is_empty(
+async def test_setup_removes_old_photos_when_the_library_is_empty(
     hass: HomeAssistant, hass_ws_client, image_dir: Path
 ) -> None:
-    """An unreadable data file must never lead to deleting every photo."""
+    """The library was saved without recipes: old unused photos are removed too."""
     entry = await setup_integration(hass)
     client = await hass_ws_client(hass)
     name = await upload(client)
     assert await hass.config_entries.async_unload(entry.entry_id)
+    old = time.time() - 5 * 24 * 3600
+    os.utime(image_dir / name, (old, old))
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not (image_dir / name).exists()
+
+
+async def test_setup_keeps_all_photos_when_there_is_no_data_file(
+    hass: HomeAssistant, hass_ws_client, image_dir: Path, hass_storage
+) -> None:
+    """Without a data file the library is not known to be empty: photos stay.
+
+    ``tests/test_storage.py`` covers a corrupt file with the real ``Store``.
+    """
+    entry = await setup_integration(hass)
+    client = await hass_ws_client(hass)
+    name = await upload(client)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    hass_storage.pop(STORAGE_KEY, None)
     old = time.time() - 5 * 24 * 3600
     os.utime(image_dir / name, (old, old))
 
