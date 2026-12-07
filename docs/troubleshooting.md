@@ -22,7 +22,7 @@ The card has no colours of its own and follows the theme. See [Theme and appeara
 
 Home Assistant shows *Retrying setup* when the saved recipes cannot be read, for example because the storage file is not readable or the disk has a problem. The integration then does not start with an empty library, because the next save would replace your recipes. Home Assistant tries again by itself. Check the permissions and the free space of the `.storage` folder of your configuration. Your recipes are not touched while this happens.
 
-If Home Assistant reports that the storage file is **corrupt**, it renames the file (`recipe_library.corrupt.<time>`), shows a repair message and starts with an empty library. Restore a backup, or recover the recipes from the renamed file if you can still read it. The recipes and photos are part of the normal Home Assistant backups ([Access, data and privacy](privacy.md)).
+If Home Assistant reports that the storage file is **corrupt**, it renames the file (`recipe_library.corrupt.<time>`), shows a repair message and starts with an empty library; the photos are kept. Restore a backup, or recover the recipes from the renamed file if you can still read it. The recipes and photos are part of the normal Home Assistant backups ([Access, data and privacy](privacy.md)).
 
 ## Importing
 
