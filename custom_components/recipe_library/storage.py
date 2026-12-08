@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,8 @@ from .const import (
 )
 from .images import ImageStore
 from .library import RecipeLibrary
+
+_LOGGER = logging.getLogger(__name__)
 
 type RecipeLibraryConfigEntry = ConfigEntry[RecipeStore]
 
@@ -76,8 +79,16 @@ class RecipeStore:
         and that carry the name of a stored photo are deleted. An empty library
         is only cleaned up if it is known to be empty: without a data file, or
         with a file Home Assistant could not read, all photos may still belong
-        to recipes that can be restored, so they are kept.
+        to recipes that can be restored, so they are kept. The same goes for a
+        library in which stored recipes could not be loaded: the photo of such
+        a recipe looks unused.
         """
+        if skipped := self.library.skipped_recipes:
+            _LOGGER.warning(
+                "Not cleaning up photos: %s stored recipe(s) could not be read",
+                skipped,
+            )
+            return
         if not self._empty_is_trusted and not self.library.snapshot()["recipes"]:
             return
         await self._hass.async_add_executor_job(

@@ -174,8 +174,76 @@ async def test_recipes_not_stated_as_an_empty_list_keep_all_photos(
     assert (image_dir / old).exists()
 
 
-async def test_library_with_recipes_is_cleaned_up(
+UNREADABLE_ENTRIES = [
+    pytest.param("text", id="text"),
+    pytest.param(5, id="number"),
+    pytest.param(None, id="null"),
+    pytest.param(["r2"], id="list"),
+    pytest.param({"title": "No id"}, id="no-id"),
+    pytest.param({"id": 5, "title": "Number id"}, id="id-number"),
+    pytest.param({"id": None, "title": "Null id"}, id="id-null"),
+]
+
+
+@pytest.mark.parametrize("entry", UNREADABLE_ENTRIES)
+@pytest.mark.parametrize("first", [True, False], ids=["first", "last"])
+async def test_unreadable_entry_next_to_a_valid_recipe_keeps_all_photos(
+    hass: HomeAssistant,
+    data_file: Path,
+    image_dir: Path,
+    caplog: pytest.LogCaptureFixture,
+    entry: Any,
+    first: bool,
+) -> None:
+    """The library is not empty, but a recipe was skipped: no photo is removed.
+
+    The photo of the skipped recipe looks unused, and it is old. The valid
+    recipe is loaded and usable all the same.
+    """
+    used = add_photo(image_dir, 3 * DAY)
+    looks_unused = add_photo(image_dir, 3 * DAY)
+    valid = {"id": "r1", "title": "Soup", "image": used}
+    entries = [entry, valid] if first else [valid, entry]
+    write_data_file(data_file, {"version": 1, "tags": [], "recipes": entries})
+
+    store = await load_and_clean_up(hass)
+
+    assert [r["title"] for r in store.library.snapshot()["recipes"]] == ["Soup"]
+    assert (image_dir / used).exists()
+    assert (image_dir / looks_unused).exists()
+    assert "1 stored recipe(s) could not be read" in caplog.text
+
+
+async def test_recipe_replaced_by_the_same_id_keeps_all_photos(
     hass: HomeAssistant, data_file: Path, image_dir: Path
+) -> None:
+    """Two entries with one id: the first is not loaded, its photo stays."""
+    first = add_photo(image_dir, 3 * DAY)
+    second = add_photo(image_dir, 3 * DAY)
+    write_data_file(
+        data_file,
+        {
+            "version": 1,
+            "tags": [],
+            "recipes": [
+                {"id": "r1", "title": "First", "image": first},
+                {"id": "r1", "title": "Second", "image": second},
+            ],
+        },
+    )
+
+    store = await load_and_clean_up(hass)
+
+    assert [r["title"] for r in store.library.snapshot()["recipes"]] == ["Second"]
+    assert (image_dir / first).exists()
+    assert (image_dir / second).exists()
+
+
+async def test_library_with_recipes_is_cleaned_up(
+    hass: HomeAssistant,
+    data_file: Path,
+    image_dir: Path,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Old, new and used photos: only the old one without a recipe goes."""
     used = add_photo(image_dir, 3 * DAY)
@@ -195,3 +263,4 @@ async def test_library_with_recipes_is_cleaned_up(
     assert (image_dir / used).exists()  # a recipe uses it
     assert not (image_dir / old).exists()
     assert (image_dir / just_below).exists()  # still inside the grace period
+    assert "could not be read" not in caplog.text

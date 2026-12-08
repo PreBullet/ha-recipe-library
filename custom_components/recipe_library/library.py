@@ -150,13 +150,20 @@ class RecipeLibrary:
         self._now = now
         self._tags: dict[str, dict[str, str]] = {}
         self._recipes: dict[str, dict[str, Any]] = {}
+        # Entries of the stored data that did not become a recipe (see _restore).
+        self.skipped_recipes = 0
         if data:
             self._restore(data)
 
     # -- persistence -------------------------------------------------------
 
     def _restore(self, data: Mapping[str, Any]) -> None:
-        """Load stored data. Tolerant on purpose: never drop recipes on load."""
+        """Load stored data. Tolerant on purpose: never drop recipes on load.
+
+        An entry that cannot be loaded is skipped and counted in
+        ``skipped_recipes``: no recipe, no usable id, or an id that an earlier
+        entry already has (which the later entry would silently replace).
+        """
         for raw in data.get("tags") or []:
             if (
                 isinstance(raw, Mapping)
@@ -167,7 +174,10 @@ class RecipeLibrary:
 
         for raw in data.get("recipes") or []:
             if not isinstance(raw, Mapping) or not isinstance(raw.get("id"), str):
+                self.skipped_recipes += 1
                 continue
+            if raw["id"] in self._recipes:
+                self.skipped_recipes += 1
             tags: list[str] = []
             for tag_id in _as_str_list(raw.get("tags")):
                 if tag_id in self._tags and tag_id not in tags:
