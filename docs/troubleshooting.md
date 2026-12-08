@@ -50,6 +50,8 @@ More about each way to import: [Importing recipes](import.md).
 
 **"This image could not be read."** Photos must be JPEG, PNG or WebP and at most 2 MB after the card has shrunk them. Try another photo or a screenshot of it.
 
+**Photos are not cleaned up, and the log says "Not cleaning up photos: N stored recipe(s) could not be read".** At startup the integration removes photos that no recipe uses. If some saved recipes could not be read (a damaged entry in the storage file, usually after editing it by hand), it keeps all photos, because one of them may belong to such a recipe. The other recipes work normally. Restore a backup or repair the entry in `.storage/recipe_library`, then restart Home Assistant. As soon as the library is saved again, the unreadable entries are gone from the file.
+
 ## The log
 
 Home Assistant writes what went wrong to its log (**Settings > System > Logs**). To see more, add this to your `configuration.yaml`, restart or reload the logger, and try again:

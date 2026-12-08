@@ -339,3 +339,58 @@ def test_image_survives_roundtrip_and_load_drops_bad_names():
     # Data from before photos existed has no image field at all.
     del data["recipes"][0]["image"]
     assert RecipeLibrary(data).snapshot()["recipes"][0]["image"] == ""
+
+
+# -- entries that cannot be loaded -------------------------------------------
+
+UNREADABLE_ENTRIES = [
+    pytest.param("text", id="text"),
+    pytest.param(5, id="number"),
+    pytest.param(None, id="null"),
+    pytest.param(["r2"], id="list"),
+    pytest.param({"title": "No id"}, id="no-id"),
+    pytest.param({"id": 5, "title": "Number id"}, id="id-number"),
+    pytest.param({"id": None, "title": "Null id"}, id="id-null"),
+    pytest.param({"id": ["r2"], "title": "List id"}, id="id-list"),
+]
+
+
+@pytest.mark.parametrize("entry", UNREADABLE_ENTRIES)
+@pytest.mark.parametrize("first", [True, False], ids=["first", "last"])
+def test_unreadable_entry_is_skipped_and_counted(entry, first):
+    """The valid recipe is loaded; the entry that is not one is counted."""
+    valid = {"id": "r1", "title": "Soup"}
+    entries = [entry, valid] if first else [valid, entry]
+    library = RecipeLibrary({"recipes": entries})
+    assert [r["title"] for r in library.snapshot()["recipes"]] == ["Soup"]
+    assert library.skipped_recipes == 1
+
+
+def test_every_unreadable_entry_is_counted():
+    entries = [None, {"id": "r1"}, "x", {"id": "r2"}, {"nope": 1}]
+    library = RecipeLibrary({"recipes": entries})
+    assert len(library.snapshot()["recipes"]) == 2
+    assert library.skipped_recipes == 3
+
+
+def test_an_entry_with_a_used_id_is_counted():
+    """The later entry replaces the earlier one, so the earlier is not loaded."""
+    library = RecipeLibrary(
+        {"recipes": [{"id": "r1", "title": "First"}, {"id": "r1", "title": "Second"}]}
+    )
+    assert [r["title"] for r in library.snapshot()["recipes"]] == ["Second"]
+    assert library.skipped_recipes == 1
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        None,
+        {},
+        {"version": 1, "tags": [], "recipes": []},
+        {"recipes": [{"id": "r1", "title": "A"}, {"id": "r2", "title": "B"}]},
+    ],
+    ids=["no-data", "empty-object", "empty-list", "valid-recipes"],
+)
+def test_nothing_is_skipped_in_readable_data(data):
+    assert RecipeLibrary(data).skipped_recipes == 0
