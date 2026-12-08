@@ -49,9 +49,10 @@ class RecipeStore:
         self.library = RecipeLibrary(stored)
         # Home Assistant returns ``None`` if there is no data file yet and also
         # if the file was corrupt: it renames that file and starts over. Both
-        # look like an empty library, but only a file that was read and lists no
-        # recipes, not even unreadable ones, shows that the library is empty.
-        self._empty_is_trusted = stored is not None and not stored.get("recipes")
+        # look like an empty library, but only a file that was read and says in
+        # so many words that it has no recipes (an empty list, not a missing or
+        # unreadable entry) shows that the library is empty.
+        self._empty_is_trusted = stored is not None and stored.get("recipes") == []
 
     @callback
     def async_changed(self) -> None:

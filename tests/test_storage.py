@@ -147,6 +147,33 @@ async def test_unreadable_recipes_keep_all_photos(
     assert (image_dir / old).exists()
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param({"version": 1, "tags": []}, id="no-recipes-field"),
+        pytest.param({"version": 1, "tags": [], "recipes": None}, id="null"),
+        pytest.param({"version": 1, "tags": [], "recipes": "none"}, id="text"),
+        pytest.param({"version": 1, "tags": [], "recipes": {}}, id="empty-object"),
+        pytest.param({"version": 1, "tags": [], "recipes": 0}, id="zero"),
+    ],
+)
+async def test_recipes_not_stated_as_an_empty_list_keep_all_photos(
+    hass: HomeAssistant, data_file: Path, image_dir: Path, data: dict[str, Any]
+) -> None:
+    """A valid file only counts as empty if it says ``"recipes": []``.
+
+    The library loads such a file as empty too, but the file does not say that
+    there are no recipes, so nothing shows that the photos are unused.
+    """
+    write_data_file(data_file, data)
+    old = add_photo(image_dir, 3 * DAY)
+
+    store = await load_and_clean_up(hass)
+
+    assert store.library.snapshot()["recipes"] == []
+    assert (image_dir / old).exists()
+
+
 async def test_library_with_recipes_is_cleaned_up(
     hass: HomeAssistant, data_file: Path, image_dir: Path
 ) -> None:
