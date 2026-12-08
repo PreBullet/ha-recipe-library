@@ -214,6 +214,75 @@ async def test_unreadable_entry_next_to_a_valid_recipe_keeps_all_photos(
     assert "1 stored recipe(s) could not be read" in caplog.text
 
 
+@pytest.mark.parametrize(
+    "reference",
+    [
+        pytest.param("photo.jpg", id="wrong-name"),
+        pytest.param(f"{'A' * 32}.jpg", id="upper-case-name"),
+        pytest.param(5, id="number"),
+        pytest.param(["x"], id="list"),
+        pytest.param({"name": "x"}, id="object"),
+        pytest.param(False, id="false"),
+    ],
+)
+async def test_unusable_photo_reference_keeps_all_photos(
+    hass: HomeAssistant,
+    data_file: Path,
+    image_dir: Path,
+    caplog: pytest.LogCaptureFixture,
+    reference: Any,
+) -> None:
+    """A valid recipe with a damaged photo reference: its photo looks unused.
+
+    Both recipes are loaded, and no photo is removed, old or not.
+    """
+    used = add_photo(image_dir, 3 * DAY)
+    looks_unused = add_photo(image_dir, 3 * DAY)
+    write_data_file(
+        data_file,
+        {
+            "version": 1,
+            "tags": [],
+            "recipes": [
+                {"id": "r1", "title": "Soup", "image": reference},
+                {"id": "r2", "title": "Stew", "image": used},
+            ],
+        },
+    )
+
+    store = await load_and_clean_up(hass)
+
+    assert [r["title"] for r in store.library.snapshot()["recipes"]] == ["Soup", "Stew"]
+    assert (image_dir / used).exists()
+    assert (image_dir / looks_unused).exists()
+    assert "1 stored recipe(s) could not be read completely" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{}, {"image": None}, {"image": ""}],
+    ids=["missing", "null", "empty"],
+)
+async def test_recipes_without_a_photo_do_not_stop_the_cleanup(
+    hass: HomeAssistant,
+    data_file: Path,
+    image_dir: Path,
+    caplog: pytest.LogCaptureFixture,
+    extra: dict[str, Any],
+) -> None:
+    """No photo reference (older recipes) is normal: the cleanup runs as usual."""
+    old = add_photo(image_dir, 3 * DAY)
+    write_data_file(
+        data_file,
+        {"version": 1, "tags": [], "recipes": [{"id": "r1", "title": "Soup", **extra}]},
+    )
+
+    await load_and_clean_up(hass)
+
+    assert not (image_dir / old).exists()
+    assert "could not be read" not in caplog.text
+
+
 async def test_recipe_replaced_by_the_same_id_keeps_all_photos(
     hass: HomeAssistant, data_file: Path, image_dir: Path
 ) -> None:
