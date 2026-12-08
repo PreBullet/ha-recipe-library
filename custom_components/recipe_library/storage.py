@@ -80,12 +80,13 @@ class RecipeStore:
         is only cleaned up if it is known to be empty: without a data file, or
         with a file Home Assistant could not read, all photos may still belong
         to recipes that can be restored, so they are kept. The same goes for a
-        library in which stored recipes could not be loaded: the photo of such
-        a recipe looks unused.
+        library in which something stored could not be loaded (a recipe, or the
+        photo reference of one): the photo of such a recipe looks unused.
         """
         if skipped := self.library.skipped_recipes:
             _LOGGER.warning(
-                "Not cleaning up photos: %s stored recipe(s) could not be read",
+                "Not cleaning up photos: %s stored recipe(s) "
+                "could not be read completely",
                 skipped,
             )
             return

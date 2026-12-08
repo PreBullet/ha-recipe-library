@@ -394,3 +394,61 @@ def test_an_entry_with_a_used_id_is_counted():
 )
 def test_nothing_is_skipped_in_readable_data(data):
     assert RecipeLibrary(data).skipped_recipes == 0
+
+
+# -- photo references that cannot be used ------------------------------------
+
+UNUSABLE_PHOTO_REFERENCES = [
+    pytest.param("photo.jpg", id="wrong-name"),
+    pytest.param(f"{'A' * 32}.jpg", id="upper-case-name"),
+    pytest.param(f"{'a' * 32}.gif", id="wrong-extension"),
+    pytest.param("../../etc/passwd", id="path"),
+    pytest.param(5, id="number"),
+    pytest.param(0, id="zero"),
+    pytest.param(False, id="false"),
+    pytest.param([], id="empty-list"),
+    pytest.param([PHOTO], id="list"),
+    pytest.param({"name": PHOTO}, id="object"),
+]
+
+
+@pytest.mark.parametrize("reference", UNUSABLE_PHOTO_REFERENCES)
+def test_unusable_photo_reference_is_counted_and_the_recipe_is_loaded(reference):
+    library = RecipeLibrary(
+        {"recipes": [{"id": "r1", "title": "Soup", "image": reference}]}
+    )
+    recipe = library.snapshot()["recipes"][0]
+    assert recipe["title"] == "Soup"
+    assert recipe["image"] == ""
+    assert library.skipped_recipes == 1
+
+
+@pytest.mark.parametrize(
+    "recipe",
+    [
+        pytest.param({"id": "r1", "title": "Soup"}, id="missing"),
+        pytest.param({"id": "r1", "title": "Soup", "image": None}, id="null"),
+        pytest.param({"id": "r1", "title": "Soup", "image": ""}, id="empty"),
+        pytest.param({"id": "r1", "title": "Soup", "image": PHOTO}, id="valid"),
+    ],
+)
+def test_no_photo_or_a_valid_one_is_nothing_to_count(recipe):
+    """Recipes from before photos existed have no reference at all."""
+    library = RecipeLibrary({"recipes": [recipe]})
+    assert library.skipped_recipes == 0
+    assert library.snapshot()["recipes"][0]["image"] == (recipe.get("image") or "")
+
+
+def test_each_damaged_recipe_is_counted():
+    library = RecipeLibrary(
+        {
+            "recipes": [
+                {"id": "r1", "image": 5},
+                {"id": "r2", "image": PHOTO},
+                {"id": "r3", "image": "x.jpg"},
+                "no recipe",
+            ]
+        }
+    )
+    assert len(library.snapshot()["recipes"]) == 3
+    assert library.skipped_recipes == 3

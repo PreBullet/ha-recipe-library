@@ -160,9 +160,12 @@ class RecipeLibrary:
     def _restore(self, data: Mapping[str, Any]) -> None:
         """Load stored data. Tolerant on purpose: never drop recipes on load.
 
-        An entry that cannot be loaded is skipped and counted in
-        ``skipped_recipes``: no recipe, no usable id, or an id that an earlier
-        entry already has (which the later entry would silently replace).
+        What cannot be loaded as it is stored is counted in ``skipped_recipes``:
+        an entry that is no recipe, has no usable id or an id that an earlier
+        entry already has (the later entry would silently replace it) is
+        skipped, and a recipe whose photo reference is present but unusable is
+        loaded without the photo. A missing, ``None`` or empty reference is
+        normal (a recipe without a photo).
         """
         for raw in data.get("tags") or []:
             if (
@@ -182,6 +185,10 @@ class RecipeLibrary:
             for tag_id in _as_str_list(raw.get("tags")):
                 if tag_id in self._tags and tag_id not in tags:
                     tags.append(tag_id)
+            image = raw.get("image")
+            has_photo = isinstance(image, str) and IMAGE_NAME_RE.match(image)
+            if image not in (None, "") and not has_photo:
+                self.skipped_recipes += 1
             self._recipes[raw["id"]] = {
                 "id": raw["id"],
                 "title": _as_str(raw.get("title")).strip() or "?",
@@ -192,12 +199,7 @@ class RecipeLibrary:
                 "steps": _as_str_list(raw.get("steps")),
                 "notes": _as_str(raw.get("notes")),
                 "source": _as_str(raw.get("source")),
-                "image": (
-                    raw["image"]
-                    if isinstance(raw.get("image"), str)
-                    and IMAGE_NAME_RE.match(raw["image"])
-                    else ""
-                ),
+                "image": image if has_photo else "",
                 "created": _as_str(raw.get("created")),
                 "updated": _as_str(raw.get("updated")),
             }
