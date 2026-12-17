@@ -16,6 +16,7 @@ from custom_components.recipe_library import web_import
 from custom_components.recipe_library.const import DOMAIN
 from custom_components.recipe_library.storage import async_get_store
 
+from .conftest import Attempts
 from .test_integration import call, setup_integration, subscribe
 
 JPEG = b"\xff\xd8\xff\xe0" + b"web-photo" * 30
@@ -439,6 +440,16 @@ async def test_a_page_without_recipe_data(
         ("http://169.254.169.254/latest/meta-data/", "blocked_url"),
         ("http://[::1]/", "blocked_url"),
         ("https://recipes.example:8123/", "blocked_url"),
+        ("http://127.1/", "blocked_url"),
+        ("http://127.0.1/", "blocked_url"),
+        ("http://2130706433/", "blocked_url"),
+        ("http://0177.0.0.1/", "blocked_url"),
+        ("http://017700000001/", "blocked_url"),
+        ("http://0/", "blocked_url"),
+        ("http://4294967295/", "blocked_url"),
+        ("http://1.1/", "blocked_url"),
+        ("http://127.0.0.1./", "blocked_url"),
+        ("http://0x7f.1/", "blocked_url"),
     ],
 )
 async def test_addresses_that_must_not_be_loaded(
@@ -451,6 +462,99 @@ async def test_addresses_that_must_not_be_loaded(
 
     assert not response["success"]
     assert response["error"]["code"] == code
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "http://2130706433/x.jpg",
+        "http://127.1/x.jpg",
+        "http://0177.0.0.1/x.jpg",
+        "http://0/x.jpg",
+        "http://0x7f000001/x.jpg",
+    ],
+)
+async def test_a_picture_written_as_an_odd_number_is_not_loaded(
+    hass: HomeAssistant,
+    hass_ws_client,
+    make_site,
+    image_dir: Path,
+    attempts: Attempts,
+    target: str,
+) -> None:
+    site = await make_site({"/recipe": recipe_page(target)})
+    await setup_integration(hass)
+    client = await hass_ws_client(hass)
+
+    attempts.reset()  # the test client has connected to Home Assistant
+    response = await import_url(client, site.url("/recipe"))
+
+    assert response["success"]
+    assert response["result"]["image"] == ""
+    assert response["result"]["image_issue"] == "download_failed"
+    assert len(site.requests) == 1
+    assert attempts.connected == [("127.0.0.1", site.server.port)]
+    assert attempts.resolved == []
+    assert image_files(image_dir) == []
+
+
+async def test_a_picture_that_redirects_to_an_odd_number_is_not_loaded(
+    hass: HomeAssistant,
+    hass_ws_client,
+    make_site,
+    image_dir: Path,
+    attempts: Attempts,
+) -> None:
+    async def redirect(request: web.Request) -> web.Response:
+        raise web.HTTPFound("http://2130706433/x.jpg")
+
+    site = await make_site({"/recipe": recipe_page("/pic"), "/pic": redirect})
+    await setup_integration(hass)
+    client = await hass_ws_client(hass)
+
+    attempts.reset()  # the test client has connected to Home Assistant
+    response = await import_url(client, site.url("/recipe"))
+
+    assert response["success"]
+    assert response["result"]["image_issue"] == "download_failed"
+    assert [r.path for r in site.requests] == ["/recipe", "/pic"]
+    # One connection for each request to the site, none for the target.
+    assert attempts.connected == [("127.0.0.1", site.server.port)] * 2
+    assert image_files(image_dir) == []
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "http://2130706433/",
+        "http://127.1/admin",
+        "http://0177.0.0.1:80/",
+        "http://0/",
+    ],
+)
+async def test_a_page_that_redirects_to_an_odd_number_is_refused(
+    hass: HomeAssistant,
+    hass_ws_client,
+    make_site,
+    image_dir: Path,
+    attempts: Attempts,
+    target: str,
+) -> None:
+    async def redirect(request: web.Request) -> web.Response:
+        raise web.HTTPFound(target)
+
+    site = await make_site({"/go": redirect})
+    await setup_integration(hass)
+    client = await hass_ws_client(hass)
+
+    attempts.reset()  # the test client has connected to Home Assistant
+    response = await import_url(client, site.url("/go"))
+
+    assert not response["success"]
+    assert response["error"]["code"] == "blocked_url"
+    assert len(site.requests) == 1
+    assert attempts.connected == [("127.0.0.1", site.server.port)]
+    assert attempts.resolved == []
 
 
 @pytest.mark.parametrize(

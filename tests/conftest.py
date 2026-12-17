@@ -1,6 +1,8 @@
 """Shared test fixtures."""
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +12,7 @@ from aiohttp.test_utils import TestServer
 from homeassistant.core import HomeAssistant
 
 from custom_components.recipe_library import fetch as fetch_module
+from custom_components.recipe_library.fetch import SafeResolver
 
 pytest_plugins = "pytest_homeassistant_custom_component"
 
@@ -72,3 +75,42 @@ async def make_site(
     yield start
     for server in servers:
         await server.close()
+
+
+@dataclass
+class Attempts:
+    """What was tried on the network during a test."""
+
+    resolved: list[str] = field(default_factory=list)  # host names looked up
+    connected: list[Any] = field(default_factory=list)  # addresses connected to
+
+    def reset(self) -> None:
+        """Forget what happened so far, e.g. while the test client was set up."""
+        self.resolved.clear()
+        self.connected.clear()
+
+
+@pytest.fixture
+def attempts(monkeypatch: pytest.MonkeyPatch) -> Attempts:
+    """Record every name lookup and every connection that is opened.
+
+    Both are passed on unchanged, so a test with a local server still works.
+    Tests use it to show that an address that is refused is never looked up
+    and never connected to, not merely that the error came out right.
+    """
+    seen = Attempts()
+    loop_type = asyncio.selector_events.BaseSelectorEventLoop
+    sock_connect = loop_type.sock_connect
+    resolve = SafeResolver.resolve
+
+    async def spy_connect(self: Any, sock: Any, address: Any) -> None:
+        seen.connected.append(address)
+        return await sock_connect(self, sock, address)
+
+    async def spy_resolve(self: SafeResolver, host: str, *args: Any, **kwargs: Any):
+        seen.resolved.append(host)
+        return await resolve(self, host, *args, **kwargs)
+
+    monkeypatch.setattr(loop_type, "sock_connect", spy_connect)
+    monkeypatch.setattr(SafeResolver, "resolve", spy_resolve)
+    return seen

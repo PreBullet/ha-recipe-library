@@ -7,7 +7,9 @@ only listen on the server itself (server-side request forgery). So:
 * only ``http`` and ``https`` on the standard ports, no login in the address,
 * only public IP addresses: checked for addresses written as numbers, and for
   host names when the name is resolved, which is also the address that is
-  connected to (so a name that changes its answer cannot get around it),
+  connected to (so a name that changes its answer cannot get around it). A
+  host that could be a number is only accepted in the usual form of four
+  decimal numbers, see ``check_url``,
 * redirects are followed by hand and every target is checked again,
 * the answer is limited in size and time, and nothing but the recipe data that
   was read from it is handed on.
@@ -47,6 +49,8 @@ _HTML_TYPES = ("text/html", "application/xhtml+xml")
 _REDIRECTS = (301, 302, 303, 307, 308)
 _CHUNK = 64 * 1024
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
+# A label that is a number: decimal or octal (``127``, ``0177``) or hexadecimal.
+_NUMBER_LABEL_RE = re.compile(r"(?:[0-9]+|0[xX][0-9a-fA-F]*)")
 _LANGUAGE_RE = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$")
 _META_CHARSET_RE = re.compile(
     rb"<meta[^>]+charset\s*=\s*[\"']?\s*([A-Za-z0-9_.:-]+)", re.I
@@ -131,7 +135,15 @@ def check_url(value: str) -> URL:
     if url.explicit_port is not None and url.explicit_port not in ALLOWED_PORTS:
         raise BlockedUrlError("this port is not allowed")
     # Addresses written as numbers are not resolved, so they are checked here.
-    if _is_ip_literal(url.host) and not is_public_address(url.host):
+    # Only the usual spellings are let through: aiohttp takes every host that
+    # consists of digits and dots for an IP address and connects to it without
+    # asking the resolver, and the operating system then reads ``127.1``,
+    # ``2130706433`` or ``0177.0.0.1`` as 127.0.0.1. Anything that could be
+    # such a number but is not an address in the plain form is refused.
+    host = url.host
+    if (_is_ip_literal(host) or _is_number(host)) and not (
+        _is_ip_literal(host) and is_public_address(host)
+    ):
         raise BlockedUrlError("not a public address")
     return url
 
@@ -157,11 +169,22 @@ def _origin(address: str | None) -> str | None:
 
 
 def _is_ip_literal(host: str) -> bool:
+    """Return whether a host is an IP address in the plain, strict form."""
     try:
         ipaddress.ip_address(host)
     except ValueError:
         return False
     return True
+
+
+def _is_number(host: str) -> bool:
+    """Return whether a host could be read as an IP address written as a number.
+
+    That is the case if its last part is a number, as in a web browser: the
+    last part of a real host name is a name such as ``com``, never a number.
+    Dots at the end do not count, ``127.0.0.1.`` is still 127.0.0.1.
+    """
+    return _NUMBER_LABEL_RE.fullmatch(host.rstrip(".").rsplit(".", 1)[-1]) is not None
 
 
 class SafeResolver(AbstractResolver):
