@@ -22,7 +22,7 @@ What is taken over: the title, the time (total time, or preparation plus cooking
 **Safety.** The Home Assistant server loads the address, and every signed-in user can trigger that. To keep it from being misused to reach other devices in your network, only public web pages are loaded:
 
 - only `http` and `https` on the standard ports (80 and 443), and no addresses with a login in them,
-- no addresses that lead to your own network or to Home Assistant itself (private, loopback, link-local, carrier-grade NAT and similar ranges, IPv4 and IPv6). This is checked for addresses written as numbers, for host names at the moment they are resolved (the address that is checked is the one that is connected to) and for every redirect, at most 5,
+- no addresses that lead to your own network or to Home Assistant itself (private, loopback, link-local, carrier-grade NAT and similar ranges, IPv4 and IPv6). This is checked for addresses written as numbers, for host names at the moment they are resolved (the address that is checked is the one that is connected to) and for every redirect, at most 5. An address written as a number is only accepted in the usual form of four decimal numbers: shorthand and alternative spellings such as `127.1`, `2130706433`, `0177.0.0.1` or `0x7f.1`, which the network stack would read as an IP address, are refused,
 - pages up to 4 MB and photos up to 2 MB, 15 seconds per download, at most two imports at the same time,
 - only the recipe data that was read is passed on, never the page itself. No cookies are kept.
 

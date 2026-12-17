@@ -28,6 +28,8 @@ from custom_components.recipe_library.fetch import (
 )
 from custom_components.recipe_library.library import MAX_SOURCE
 
+from .conftest import Attempts
+
 HTTP_EQUIV = '<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1">'
 JPEG = b"\xff\xd8\xff\xe0" + b"jpeg-data" * 10
 PAGE = "<html><head><title>Hi</title></head><body>Hello</body></html>"
@@ -166,6 +168,151 @@ def test_refuses_addresses_inside_the_network_and_odd_ports(text: str) -> None:
     with pytest.raises(BlockedUrlError) as error:
         check_url(text)
     assert error.value.code == "blocked_url"
+
+
+# Spellings of an IPv4 address that aiohttp takes for a number and connects to
+# without asking the resolver, and that the operating system then reads in its
+# own way (see ``check_url``).
+ODD_NUMBER_HOSTS = [
+    "127.1",
+    "127.0.1",
+    "2130706433",
+    "0177.0.0.1",
+    "017700000001",
+    "0",
+    "00",
+    "4294967295",
+    "1.1",
+    "127.0.0.1.",
+    "0.0.0.0.",
+    "0x7f.1",
+    "0X7F.0.0.1",
+    "0x7f000001",
+    "1.0x7f",
+    "010.0.0.1",
+    "08.8.8.8",
+    "999.1.1.1",
+    "1.2.3.4.5",
+    "1..2",
+    # Public addresses, but not written as the usual four numbers: refused too,
+    # because the same rule cannot tell them from the dangerous ones.
+    "134744072",
+    "8.8.8",
+    "8.8.8.8.",
+]
+
+
+@pytest.mark.parametrize("host", ODD_NUMBER_HOSTS)
+@pytest.mark.parametrize(
+    "template", ["http://{}/", "https://{}/a?b=1", "{}", "http://{}:80/"]
+)
+def test_refuses_hosts_written_as_odd_numbers(host: str, template: str) -> None:
+    with pytest.raises(BlockedUrlError) as error:
+        check_url(template.format(host))
+    assert error.value.code == "blocked_url"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "http://１２７.１/",  # full-width digits become 127.1
+        "http://127。0。0。1/",  # ideographic full stops become dots
+        "http://①②⑦.1/",
+    ],
+)
+def test_refuses_odd_numbers_that_are_written_with_other_characters(text: str) -> None:
+    with pytest.raises(BlockedUrlError):
+        check_url(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://123.example.com/",
+        "https://1password.com/",
+        "https://example123.com/a",
+        "https://3d-recipes.example/",
+        "https://bit.ly/abc",
+        "https://recipes.example./a",  # a name with the final dot of the root
+        "https://xn--kse-pla.example/",
+        "https://8.8.8.8/",
+        "http://1.1.1.1:80/",
+        "https://[2606:4700:4700::1111]/",
+        "https://[::ffff:8.8.8.8]/",
+    ],
+)
+def test_names_with_digits_and_proper_addresses_are_still_accepted(text: str) -> None:
+    assert check_url(text).host
+
+
+@pytest.mark.parametrize("host", ODD_NUMBER_HOSTS)
+async def test_nothing_is_looked_up_or_connected_for_an_odd_number(
+    host: str, attempts: Attempts
+) -> None:
+    for call in (fetch_page, resolve, fetch_image):
+        with pytest.raises(BlockedUrlError):
+            await call(f"http://{host}/")
+
+    assert attempts.resolved == []
+    assert attempts.connected == []
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "http://2130706433/",
+        "http://127.1/",
+        "http://0177.0.0.1/",
+        "http://0/",
+        "http://0x7f.1/",
+        "http://127.0.0.1./",
+        "https://017700000001/a",
+    ],
+)
+@pytest.mark.parametrize("loader", [fetch_page, resolve])
+async def test_a_redirect_to_an_odd_number_is_refused_and_not_followed(
+    make_site: Callable[..., Any], attempts: Attempts, target: str, loader: Any
+) -> None:
+    async def redirect(request: web.Request) -> web.Response:
+        raise web.HTTPFound(target)
+
+    site = await make_site({"/go": redirect})
+
+    with pytest.raises(BlockedUrlError):
+        await loader(site.url("/go"))
+
+    assert len(site.requests) == 1
+    # The only connection was the one to the site that sent the redirect.
+    assert attempts.connected == [("127.0.0.1", site.server.port)]
+    assert attempts.resolved == []
+
+
+async def test_odd_spellings_of_local_addresses_are_refused_for_real(
+    monkeypatch: pytest.MonkeyPatch, socket_enabled: None
+) -> None:
+    """A server on this machine must stay unreachable, however it is written.
+
+    This used to connect: the HTTP library takes ``127.1`` or ``2130706433``
+    for an IP address and the operating system reads them as 127.0.0.1.
+    """
+    hits: list[str] = []
+
+    async def handler(request: web.Request) -> web.Response:
+        hits.append(request.path)
+        return web.Response(text=PAGE, content_type="text/html")
+
+    app = web.Application()
+    app.router.add_get("/", handler)
+    server = TestServer(app)
+    await server.start_server()
+    monkeypatch.setattr(fetch_module, "ALLOWED_PORTS", (80, 443, server.port))
+    try:
+        for host in ODD_NUMBER_HOSTS:
+            with pytest.raises(BlockedUrlError):
+                await fetch_page(f"http://{host}:{server.port}/")
+    finally:
+        await server.close()
+    assert hits == []
 
 
 # -- host names are checked when they are resolved
