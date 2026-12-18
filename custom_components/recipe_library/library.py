@@ -38,7 +38,8 @@ MAX_LINES = 200  # ingredient lines / steps per recipe
 MAX_LINE = 3000
 
 # File name of a stored photo: random id plus a supported extension.
-IMAGE_NAME_RE = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp)$")
+# \Z and not $: a ``$`` would also accept a name with a line break at the end.
+IMAGE_NAME_RE = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp)\Z")
 
 
 class LibraryError(Exception):

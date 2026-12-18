@@ -97,6 +97,7 @@ def test_store_rejects_unsupported_extension(tmp_path):
         "0" * 32 + ".svg",
         "0" * 32 + ".JPG",
         "G" * 32 + ".jpg",
+        "0" * 32 + ".jpg\n",  # a line break at the end is not part of a name
         "",
         None,
     ],

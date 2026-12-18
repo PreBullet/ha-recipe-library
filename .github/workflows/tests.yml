@@ -32,6 +32,10 @@ jobs:
         run: pytest -q --cov=custom_components.recipe_library --cov-report=json
       - name: Coverage of every module
         run: python scripts/check_coverage.py
+      - name: Card tests
+        run: |
+          node --version
+          node --test tests/js/*.test.mjs
 
   # The integration promises to work with the Home Assistant version in
   # hacs.json. This job runs the tests with exactly that version, so a change

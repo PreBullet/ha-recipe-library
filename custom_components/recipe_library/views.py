@@ -1,4 +1,4 @@
-"""HTTP view that serves the recipe photos."""
+"""HTTP view that serves the recipe photos, to signed-in users only."""
 
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ from .const import DOMAIN, IMAGE_URL_BASE
 from .images import CONTENT_TYPES
 from .storage import async_get_store
 
-# The file name is a random 128 bit id, so nobody can guess a URL. A browser
-# cannot send the Home Assistant login with an <img> tag, which is why the
-# photos are served without authentication (Home Assistant's own image upload
-# works the same way). The file name never changes its content, so photos can
-# be cached for good.
+# The view needs a login like the rest of the Home Assistant API. A browser
+# cannot send the login with an <img> tag, so the card asks for a signed
+# address (``recipe_library/image/sign``) that is valid for an hour and only
+# for that one photo. The photos are private: they are not stored by the
+# browser, and no cache in between may keep them.
 _HEADERS = {
-    "Cache-Control": "public, max-age=31536000, immutable",
+    "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; sandbox",
 }
@@ -26,7 +26,6 @@ class RecipeImageView(HomeAssistantView):
 
     url = f"{IMAGE_URL_BASE}/{{filename}}"
     name = f"api:{DOMAIN}:image"
-    requires_auth = False
 
     async def get(self, request: web.Request, filename: str) -> web.FileResponse:
         """Return the photo, or 404 for any unknown or invalid name."""

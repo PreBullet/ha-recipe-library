@@ -22,6 +22,8 @@ CARD_URL = f"/{DOMAIN}/{CARD_FILENAME}"
 # Photos: stored in <config>/.storage/recipe_library_images and served here.
 IMAGES_DIRNAME = "recipe_library_images"
 IMAGE_URL_BASE = f"/api/{DOMAIN}/image"
+IMAGE_SIGN_VALID = 60 * 60  # seconds a signed photo address works
+MAX_SIGN_IMAGES = 100  # photos that can be signed with one command
 IMAGE_CLEANUP_MIN_AGE = 24 * 60 * 60  # seconds an unused upload is kept
 
 # Preferred language (option of the config entry): the language recipes are

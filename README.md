@@ -101,7 +101,7 @@ No meal planner, no shopping list of its own (the ingredients of a recipe can be
 ## Good to know
 
 - **The social media import is best effort.** Posts on Instagram and Facebook have been tried with real links and work. X has only been tested with simulated answers in the documented format. The platforms can change or close their interfaces at any time; **Text or photo** works for every source. Please [report](https://github.com/PreBullet/ha-recipe-library/issues) how it works with your setup. TikTok does not hand out descriptions and is not supported.
-- **Photos are served without a login** at an unguessable address, like the image upload of Home Assistant itself. Please do not upload pictures you consider private. See [Access, data and privacy](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/privacy.md).
+- **Photos need a login.** The card shows them with short-lived signed addresses (valid for an hour, for one photo and one user), so only signed-in Home Assistant users can see them. Old direct photo addresses without a signature do not work any more. See [Access, data and privacy](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/privacy.md).
 
 ## Support the project
 
