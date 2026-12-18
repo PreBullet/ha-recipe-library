@@ -19,7 +19,7 @@ custom_components/recipe_library/
   ai_video.py        lets Gemini watch a YouTube video (with its description) through the Google integration
   media_source.py    hands a stored picture to AI Task as an attachment
   images.py          photo checks and files (no Home Assistant imports)
-  views.py           HTTP view that serves the photos
+  views.py           HTTP view that serves the photos (login or signed address needed)
   shopping.py        sends the ingredients to the chosen to-do list, one item each
   ws_api.py          WebSocket commands used by the card
   diagnostics.py     the diagnostics download: numbers and flags, never recipes
@@ -30,7 +30,7 @@ custom_components/recipe_library/
   translations/      en, de
   brand/             icon of the integration (shown by Home Assistant 2026.3 and newer)
   frontend/          the dashboard card (one JavaScript file, no build step)
-tests/               unit tests and integration tests
+tests/               unit tests and integration tests (tests/js: tests of the card logic, run with Node.js)
 scripts/             helper scripts for the checks (coverage per module)
 docs/                documentation and its pictures
 hacs.json            HACS metadata
@@ -41,6 +41,12 @@ GitHub runs the tests, `ruff`, the HACS action and hassfest on every pull reques
 ```
 pip install -r requirements_test.txt
 pytest
+```
+
+The logic of the card that does not need a browser (the signing of photo addresses) has tests that run with Node.js 20 or newer, no packages needed:
+
+```
+node --test tests/js/*.test.mjs
 ```
 
 Every module has to be covered by more than 95 % of its lines (the level the Home Assistant quality scale asks for; exactly 95 % is not enough). The check runs in CI, and you can run it yourself:
@@ -55,6 +61,16 @@ The tests run against three Home Assistant versions:
 - **The version pinned in `requirements_test.txt`** is the main run, with lint and the coverage check.
 - **The oldest supported version** is the one in `hacs.json`, installed from `requirements_test_min.txt` (`pip install -r requirements_test_min.txt`, then `python scripts/install_component_requirements.py frontend ai_task conversation todo media_source`). It blocks a pull request: a change that needs a newer Home Assistant than promised is found here. The job also checks that the installed version is the one in `hacs.json`. To raise the minimum, change `hacs.json`, `requirements_test_min.txt`, the README and `docs/requirements.md` together.
 - **The newest version** runs once a week and on every change. It only warns and never blocks a pull request, so a change in Home Assistant is noticed early.
+
+## Checking photos by hand
+
+The unit tests cannot replace a look at a real Home Assistant. Before a release that touches photos, check in a browser (with the developer tools open on the *Network* tab):
+
+1. Add a recipe with a photo. The photo shows in the list and in the recipe.
+2. The requests to `/api/recipe_library/image/<name>` end in `?authSig=…`, answer `200` and carry `Cache-Control: private, no-store`. All photos of the list are signed with one `recipe_library/image/sign` message.
+3. Open one of these addresses without the `authSig` part in a private window: the answer is `401`.
+4. Restart Home Assistant while the dashboard stays open, wait until the card is connected again and open the list again: the photos show. At most one failed request per photo is allowed, never a loop.
+5. Sign out and sign in as another user: the photos show, and the addresses of the first user are not used.
 
 ## Releasing
 

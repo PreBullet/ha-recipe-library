@@ -9,19 +9,33 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 from homeassistant.components import websocket_api
+from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .ai_import import async_import_text, async_translate
 from .ai_recipe import clean_for_translation
-from .const import DOMAIN, SIGNAL_CHANGED
+from .const import (
+    DOMAIN,
+    IMAGE_SIGN_VALID,
+    IMAGE_URL_BASE,
+    MAX_SIGN_IMAGES,
+    SIGNAL_CHANGED,
+)
 from .images import decode_upload
-from .library import LibraryError, NotFoundError, check_image_name
+from .library import (
+    IMAGE_NAME_RE,
+    InvalidDataError,
+    LibraryError,
+    NotFoundError,
+    check_image_name,
+)
 from .shopping import async_add_items, clean_items, configured_list, settings
 from .storage import RecipeStore, async_get_store
 from .translation import preferred_language, with_offer
@@ -72,6 +86,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_tag_delete,
         ws_image_upload,
         ws_image_discard,
+        ws_image_sign,
         ws_import_url,
         ws_import_text,
         ws_import_translate,
@@ -269,6 +284,48 @@ async def ws_image_discard(
         return
     await store.async_release_image(name)
     connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/image/sign",
+        vol.Required("images"): vol.All(
+            [cv.string], vol.Length(min=1, max=MAX_SIGN_IMAGES)
+        ),
+    }
+)
+@callback
+def ws_image_sign(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return signed addresses for photos, to be used in an <img> tag.
+
+    The answer is ``{"images": {<file name>: <signed path>}, "expires_in":
+    <seconds>}``. Each path only works for its own photo and for the user of
+    this connection, until it expires or Home Assistant restarts. The signing
+    is the one of Home Assistant (``async_sign_path``). A name that is not a
+    photo file name refuses the whole command.
+    """
+    if _store_or_error(hass, connection, msg) is None:
+        return
+    names = dict.fromkeys(msg["images"])
+    if not all(IMAGE_NAME_RE.match(name) for name in names):
+        error = InvalidDataError("image is not valid")
+        connection.send_error(msg["id"], error.code, str(error))
+        return
+    lifetime = timedelta(seconds=IMAGE_SIGN_VALID)
+    signed = {
+        name: async_sign_path(
+            hass,
+            f"{IMAGE_URL_BASE}/{name}",
+            lifetime,
+            refresh_token_id=connection.refresh_token_id,
+        )
+        for name in names
+    }
+    connection.send_result(
+        msg["id"], {"images": signed, "expires_in": IMAGE_SIGN_VALID}
+    )
 
 
 @websocket_api.websocket_command(

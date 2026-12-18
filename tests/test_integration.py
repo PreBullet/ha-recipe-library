@@ -321,6 +321,13 @@ async def upload(client, data: bytes = JPEG) -> str:
     return response["result"]["image"]
 
 
+async def signed_path(client, name: str) -> str:
+    """Return the signed address of a photo, as the card asks for it."""
+    response = await call(client, "image/sign", images=[name])
+    assert response["success"], response
+    return response["result"]["images"][name]
+
+
 async def test_photo_upload_save_and_serve(
     hass: HomeAssistant, hass_ws_client, hass_client_no_auth, image_dir: Path
 ) -> None:
@@ -335,12 +342,13 @@ async def test_photo_upload_save_and_serve(
     assert response["success"]
     assert response["result"]["image"] == name
 
-    # The <img> tag of the browser cannot send a login, so no authentication.
+    # The <img> tag of the browser cannot send a login, so it uses the signed
+    # address; the browser does not keep the photo.
     http = await hass_client_no_auth()
-    served = await http.get(f"/api/recipe_library/image/{name}")
+    served = await http.get(await signed_path(client, name))
     assert served.status == 200
     assert served.headers["Content-Type"] == "image/jpeg"
-    assert "immutable" in served.headers["Cache-Control"]
+    assert served.headers["Cache-Control"] == "private, no-store"
     assert served.headers["X-Content-Type-Options"] == "nosniff"
     assert "sandbox" in served.headers["Content-Security-Policy"]
     assert await served.read() == JPEG
@@ -358,25 +366,25 @@ async def test_photo_upload_save_and_serve(
     ],
 )
 async def test_photo_view_rejects_unknown_and_invalid_names(
-    hass: HomeAssistant, hass_client_no_auth, image_dir: Path, name: str
+    hass: HomeAssistant, hass_client, image_dir: Path, name: str
 ) -> None:
-    """Only existing photos with a valid name are served."""
+    """Only existing photos with a valid name are served, even to a signed-in user."""
     await setup_integration(hass)
-    http = await hass_client_no_auth()
+    http = await hass_client()
     response = await http.get(f"/api/recipe_library/image/{name}")
     # Home Assistant itself answers 400 for encoded path traversal; both refuse.
     assert response.status in (400, 404)
 
 
 async def test_png_is_served_as_png(
-    hass: HomeAssistant, hass_ws_client, hass_client_no_auth, image_dir: Path
+    hass: HomeAssistant, hass_ws_client, hass_client, image_dir: Path
 ) -> None:
     """The content type follows the detected format."""
     await setup_integration(hass)
     client = await hass_ws_client(hass)
     name = await upload(client, PNG)
     assert name.endswith(".png")
-    http = await hass_client_no_auth()
+    http = await hass_client()
     assert (await http.get(f"/api/recipe_library/image/{name}")).headers[
         "Content-Type"
     ] == "image/png"

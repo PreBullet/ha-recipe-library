@@ -17,6 +17,9 @@ const CARD_TYPE = "recipe-library-card";
 const WS = "recipe_library";
 const RETRY_MS = 10000;
 const IMAGE_URL = "/api/recipe_library/image/";
+const SIGN_CHUNK = 100; // photos that the server signs with one command (its limit)
+const SIGN_RENEW_BEFORE_MS = 5 * 60 * 1000; // ask again when less time than this is left
+const SIGN_RENEW_WINDOW_MS = 50; // photos that fail within this time are renewed with one call
 const IMAGE_NAME = /^[0-9a-f]{32}\.(jpg|png|webp)$/;
 const PHOTO_MAX_EDGE = 960; // longest side in pixels after shrinking
 const PHOTO_MAX_BYTES = 1500000; // stay far below the server limit of 2 MB
@@ -753,6 +756,160 @@ textarea.field { padding: 12px 16px; line-height: 24px; resize: vertical; min-he
 
 /* ------------------------------------------------------------------ card */
 
+/* ------------------------------------------------- signed photo addresses */
+
+/**
+ * Signed addresses for the photos.
+ *
+ * Photos are only served to signed-in users, but an <img> tag cannot send the
+ * login. So the server signs the address of each photo (Home Assistant's own
+ * signing): the address works for one photo, for this user, for an hour, and
+ * until Home Assistant restarts. This class asks for the addresses and keeps
+ * them in memory only, nothing is stored in the browser.
+ *
+ * - All photos that are asked for in the same moment are signed with one call
+ *   (at most SIGN_CHUNK per call), and a photo that is asked for again while
+ *   its address is on the way shares that call. Photos whose address failed
+ *   are collected for a moment (SIGN_RENEW_WINDOW_MS), because the browser
+ *   reports each failed image on its own.
+ * - An address is reused until shortly before it expires, the time comes from
+ *   the server's answer, so a wrong clock of the device does not matter.
+ * - There is never a fallback: without a signed address the answer is null.
+ */
+class PhotoSigner {
+  constructor(sendMessage, now = () => Date.now(), renewWindow = SIGN_RENEW_WINDOW_MS) {
+    this._send = sendMessage;
+    this._now = now;
+    this._renewWindow = renewWindow;
+    this._known = new Map(); // file name -> { path, until }
+    this._waiting = new Map(); // file name -> { promise, resolve } while it is on the way
+    this._queue = []; // file names that go into the next call
+    this._generation = 0;
+  }
+
+  /** The signed path of a photo (a promise), or null if there is none. */
+  path(name, windowMs = 0) {
+    if (typeof name !== "string" || !IMAGE_NAME.test(name)) return Promise.resolve(null);
+    const known = this._known.get(name);
+    if (known && known.until - this._now() > SIGN_RENEW_BEFORE_MS) {
+      return Promise.resolve(known.path);
+    }
+    let entry = this._waiting.get(name);
+    if (!entry) {
+      entry = {};
+      entry.promise = new Promise((resolve) => {
+        entry.resolve = resolve;
+      });
+      this._waiting.set(name, entry);
+      this._queue.push(name);
+      // Everything that is asked for until the current task is done goes along,
+      // or until the window is over if the photos are renewed.
+      if (this._queue.length === 1) {
+        if (windowMs > 0) setTimeout(() => this._flush(), windowMs);
+        else Promise.resolve().then(() => this._flush());
+      }
+    }
+    return entry.promise;
+  }
+
+  /**
+   * A new signed path for a photo whose address the browser could not load.
+   * If the address has been replaced in the meantime, that one is returned.
+   */
+  renew(name, failedPath) {
+    if (this._known.get(name)?.path === failedPath) this._known.delete(name);
+    return this.path(name, this._renewWindow);
+  }
+
+  /** Forget all addresses, for example because Home Assistant was restarted. */
+  clear() {
+    this._generation += 1;
+    this._known.clear();
+  }
+
+  _flush() {
+    const names = this._queue.splice(0);
+    for (let start = 0; start < names.length; start += SIGN_CHUNK) {
+      this._sign(names.slice(start, start + SIGN_CHUNK));
+    }
+  }
+
+  async _sign(names) {
+    const generation = this._generation;
+    const entries = names.map((name) => this._waiting.get(name));
+    let signed = {};
+    let seconds = 0;
+    try {
+      const answer = await this._send({ type: `${WS}/image/sign`, images: names });
+      signed = answer?.images && typeof answer.images === "object" ? answer.images : {};
+      seconds = Number(answer?.expires_in) || 0;
+    } catch {
+      // No signature, so no new address. The next request tries again.
+    }
+    names.forEach((name, index) => {
+      const path = signed[name];
+      const valid =
+        seconds > 0 && typeof path === "string" && path.startsWith(`${IMAGE_URL}${name}?`);
+      // An answer that was on the way during a restart is not kept.
+      if (valid && generation === this._generation) {
+        this._known.set(name, { path, until: this._now() + seconds * 1000 });
+      }
+      // If there is no new address, the old one still works until it expires.
+      const old = this._known.get(name);
+      const result = valid ? path : old && old.until > this._now() ? old.path : null;
+      if (this._waiting.get(name) === entries[index]) this._waiting.delete(name);
+      entries[index].resolve(result);
+    });
+  }
+}
+
+const signers = new WeakMap();
+
+/** The signer of a connection: all cards on a dashboard share it. */
+function signerFor(connection) {
+  let signer = signers.get(connection);
+  if (!signer) {
+    signer = new PhotoSigner((message) => connection.sendMessagePromise(message));
+    // Home Assistant has a new signing secret after a restart: after the
+    // connection is back all earlier addresses are worthless.
+    connection.addEventListener?.("ready", () => signer.clear());
+    signers.set(connection, signer);
+  }
+  return signer;
+}
+
+/**
+ * Give an <img> its picture. The signed address arrives a moment later. If the
+ * browser cannot load it (it has expired, or Home Assistant was restarted) one
+ * new address is asked for, and if that fails too the image is removed, so the
+ * placeholder under it shows. Without a signed address the image is removed
+ * as well: no address is ever made without a signature.
+ * `toUrl` turns the path into the full address.
+ */
+function showPhoto(img, name, signer, toUrl = (path) => path) {
+  let shown = null; // the signed path that the image has now
+  let renewed = false;
+  const use = (path) => {
+    if (!path) {
+      img.remove();
+      return;
+    }
+    shown = path;
+    img.src = toUrl(path);
+  };
+  img.addEventListener("error", () => {
+    if (renewed || shown === null) {
+      img.remove();
+      return;
+    }
+    renewed = true;
+    const failed = shown;
+    shown = null;
+    signer.renew(name, failed).then(use);
+  });
+  signer.path(name).then(use);
+}
+
 class RecipeLibraryCard extends HTMLElement {
   constructor() {
     super();
@@ -1227,10 +1384,17 @@ class RecipeLibraryCard extends HTMLElement {
     return names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0];
   }
 
-  _imageUrl(name) {
-    if (typeof name !== "string" || !IMAGE_NAME.test(name)) return null;
-    const path = `${IMAGE_URL}${name}`;
+  _hassUrl(path) {
     return typeof this._hass?.hassUrl === "function" ? this._hass.hassUrl(path) : path;
+  }
+
+  /** An <img> for a stored photo (its signed address follows), or null. */
+  _photoImage(name, props) {
+    const connection = this._hass?.connection;
+    if (!connection || typeof name !== "string" || !IMAGE_NAME.test(name)) return null;
+    const img = h("img", { class: "photo", alt: "", ...props });
+    showPhoto(img, name, signerFor(connection), (path) => this._hassUrl(path));
+    return img;
   }
 
   /** A box with the recipe photo, or a placeholder icon when there is none. */
@@ -1240,13 +1404,9 @@ class RecipeLibraryCard extends HTMLElement {
       { class: className, vars: { "--tone": hashOf(recipe.title) % 5 } },
       icon("dish", iconSize, iconWidth),
     );
-    const url = this._imageUrl(recipe.image);
-    if (url) {
-      const img = h("img", { class: "photo", src: url, alt: "", loading: "lazy", decoding: "async" });
-      // If the photo cannot be loaded, the placeholder underneath stays visible.
-      img.addEventListener("error", () => img.remove());
-      box.append(img);
-    }
+    // If the photo cannot be loaded, the placeholder underneath stays visible.
+    const img = this._photoImage(recipe.image, { loading: "lazy", decoding: "async" });
+    if (img) box.append(img);
     return box;
   }
 
@@ -2177,12 +2337,8 @@ class RecipeLibraryCard extends HTMLElement {
     const d = this._draft;
     if (!els || !d || this._view.name !== "edit") return;
     const box = h("div", { class: "photo-box" }, icon("dish", 40, 1.6));
-    const url = this._imageUrl(d.image);
-    if (url) {
-      const img = h("img", { class: "photo", src: url, alt: "" });
-      img.addEventListener("error", () => img.remove());
-      box.append(img);
-    }
+    const img = this._photoImage(d.image);
+    if (img) box.append(img);
     const actions = h(
       "div",
       { class: "photo-actions" },

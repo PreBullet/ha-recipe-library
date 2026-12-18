@@ -18,9 +18,15 @@ Notes for changes:
   JPEG, EXIF dropped, orientation applied) and uploads it with
   `recipe_library/image/upload`. The returned file name goes into
   `recipe/save`. A photo that is replaced, removed or not saved is released
-  again by the card (`image/discard`) or by the server. Image URLs are built
-  from `hass.hassUrl` and only for names that match the stored file name
-  pattern.
+  again by the card (`image/discard`) or by the server. Photos are only served to signed-in users, so the card asks
+  for signed paths with `recipe_library/image/sign` (`PhotoSigner`: one call for
+  all photos that are needed at the same moment, kept in memory only, renewed
+  shortly before they expire, cleared when the connection is back). If the
+  browser cannot load a photo, it is signed once more; if that fails, or there
+  is no signature, the photo is left out. There is never an address without a
+  signature. Paths are only asked for names that match the stored file name
+  pattern and are made absolute with `hass.hassUrl`. The logic without DOM is
+  tested in `tests/js` (`node --test tests/js/*.test.mjs`).
 - Add view: the **+** button opens it (view `add`) with the ways to add a recipe:
   Link (the import, the default), Text or photo (the AI import) and Manual
   (opens the empty form with `_startEdit(null)`). The ways are locked while an

@@ -28,4 +28,4 @@ What is taken over: the title, the time (total time, or preparation plus cooking
 
 A recipe site that runs on a device in your own network can therefore not be imported, enter such recipes by hand.
 
-**Photos from the web** are stored as they were downloaded. Like all photos they are served at a random, unguessable address (see [Access, data and privacy](privacy.md)) and they are removed when the draft is cancelled or the recipe is deleted. The shrinking and metadata removal of the browser only applies to photos you choose yourself.
+**Photos from the web** are stored as they were downloaded. Like all photos they are only served to signed-in users (see [Access, data and privacy](privacy.md)) and they are removed when the draft is cancelled or the recipe is deleted. The shrinking and metadata removal of the browser only applies to photos you choose yourself.
