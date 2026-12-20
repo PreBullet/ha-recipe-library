@@ -58,9 +58,11 @@ python scripts/check_coverage.py
 
 The tests run against three Home Assistant versions:
 
-- **The version pinned in `requirements_test.txt`** is the main run, with lint and the coverage check.
+- **The version pinned in `requirements_test.txt`** is the main run, with lint and the coverage check. It uses the community test package `pytest-homeassistant-custom-component`, like the next one.
 - **The oldest supported version** is the one in `hacs.json`, installed from `requirements_test_min.txt` (`pip install -r requirements_test_min.txt`, then `python scripts/install_component_requirements.py frontend ai_task conversation todo media_source`). It blocks a pull request: a change that needs a newer Home Assistant than promised is found here. The job also checks that the installed version is the one in `hacs.json`. To raise the minimum, change `hacs.json`, `requirements_test_min.txt`, the README and `docs/requirements.md` together.
-- **The newest version** runs once a week and on every change. It only warns and never blocks a pull request, so a change in Home Assistant is noticed early.
+- **The newest version** runs once a week and on every change. It only warns and never blocks a pull request, so a change in Home Assistant is noticed early. It uses the official test package `pytest-homeassistant`, which exists only for the newest version and needs Python 3.14.2 or newer, and it is pinned to Python 3.14. To run it yourself in a Python 3.14 environment: `pip install pytest-homeassistant home-assistant-frontend PyTurboJPEG`, then `python scripts/install_component_requirements.py ai_task conversation todo media_source`, then `pytest`. Do not install both test packages together.
+
+`tests/ha_testing.py` finds out which of the two packages is installed, so the same tests run with both. Every test gets its own temporary configuration folder, and the run fails if a test writes into the shared configuration folder of the test package.
 
 ## Checking photos by hand
 

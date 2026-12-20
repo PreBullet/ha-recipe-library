@@ -9,6 +9,6 @@
 - **Gemini API key (optional, only for YouTube videos):** your own key from Google AI Studio, saved in the settings of Recipe Library. No other integration is needed, in particular not *Google Generative AI*. See [Import from YouTube](import-youtube.md).
 - **Python packages:** none.
 - **Network access:** only when you import: Home Assistant then loads the web page you entered (and its photo), or the thumbnail of a YouTube video, or the embedding data and preview of a social media post (and its thumbnail). If an AI reads something, that content goes to the provider of the AI Task entity you chose, see [AI settings](ai-settings.md). For a YouTube video, Home Assistant also loads the watch page of the video (for its description) and sends the video address, the description, the prompt and your key to `generativelanguage.googleapis.com`; Google loads the video itself. Nothing else is contacted, and there is no telemetry. See [Import from a web page](import-web.md), [Import from YouTube](import-youtube.md) and [Import from social media](import-social.md).
-- **Home Assistant version:** 2025.8 or newer. Tested with 2025.8 and 2026.2.
+- **Home Assistant version:** 2025.8 or newer. Tested with 2025.8, 2026.2 and 2026.12.
 - **The icon:** the integration brings its own icon in the folder `brand`. Home Assistant 2026.3 and newer
   show it in the integrations list, older versions show a placeholder. Nothing else is affected.
