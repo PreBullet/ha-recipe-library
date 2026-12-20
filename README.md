@@ -76,7 +76,7 @@ The integration serves and registers the card itself: no dashboard resource, no 
 
 ## What you need
 
-- **Home Assistant 2025.8 or newer.** Tested with 2025.8 and 2026.2.
+- **Home Assistant 2025.8 or newer.** Tested with 2025.8, 2026.2 and 2026.12.
 - **No other cards or integrations**, no `card-mod`, no extra dashboard resource and no Python packages.
 - **Optional, only for the AI import and the translation:** an AI provider with an AI Task entity, for example OpenAI, Google Gemini, Anthropic or Ollama.
 - **Optional, only for YouTube videos:** a Gemini API key of your own, saved in the settings of Recipe Library (no other integration is needed). Google may charge for it or limit it by quota, and the YouTube address, the video description and the prompt are sent to Google. See [Import from YouTube](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/import-youtube.md).
