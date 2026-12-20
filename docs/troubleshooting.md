@@ -35,7 +35,9 @@ If Home Assistant reports that the storage file is **corrupt**, it renames the f
 | *The limit of the AI provider is reached.* | Too many requests, or too much for your plan. | Wait a moment, or try a shorter video. |
 | *This address cannot be used. Only public web pages can be imported.* | The address points to your own network, uses another port than 80 or 443, or has a login in it. This is on purpose, so the import cannot be used to reach devices at home. | Use the address of a public page. For anything else paste the recipe under **Text or photo**. |
 | *No recipe was found.* | The page, post or video holds no recipe that could be read. | Copy the recipe and paste it under **Text or photo**, or use a screenshot. |
-| *YouTube videos are read by Google Gemini.* | The entity chosen for **Videos** is not a Gemini entity. | Set up the Google Generative AI integration and choose its entity for **Videos**. |
+| *YouTube videos are read by Google Gemini and need your own Gemini API key.* | No key is saved. | Create a key in Google AI Studio and enter it under **Settings > Devices & services > Recipe Library > Configure**, see [Import from YouTube](import-youtube.md). |
+| *Google did not accept the Gemini API key.* | The key is wrong, was revoked, or may not use the Gemini API. | Check or replace the key in the settings. The log names the status that Google answered with, never the key. |
+| *The chosen Gemini model is not available for this key.* | Google retired the model or your key may not use it. | Choose another model in the settings. |
 | *The text of the post could not be read.* | The post is private or deleted, or the platform refuses automatic access. | Copy the caption and paste it under **Text or photo**, or use a screenshot. TikTok does not give out descriptions and is not supported. |
 
 More about each way to import: [Importing recipes](import.md).

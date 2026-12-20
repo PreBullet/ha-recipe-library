@@ -1,7 +1,6 @@
 {
   "domain": "recipe_library",
   "name": "Recipe Library",
-  "after_dependencies": ["google_generative_ai_conversation"],
   "categories": [
     "productivity_information.shopping_groceries",
     "appliances_cleaning.cooking"

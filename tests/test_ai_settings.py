@@ -15,7 +15,9 @@ from custom_components.recipe_library.const import (
     AI_JOBS,
     CONF_AI_IMAGE,
     CONF_AI_TEXT,
-    CONF_AI_VIDEO,
+    CONF_GEMINI_API_KEY,
+    CONF_GEMINI_MODEL,
+    CONF_GEMINI_REMOVE_KEY,
     CONF_LANGUAGE,
     CONF_TODO_LIST,
     DOMAIN,
@@ -56,10 +58,17 @@ def test_entity_for_job_returns_the_chosen_entity() -> None:
     assert entity_for_job(options, CONF_AI_IMAGE) == "ai_task.openai_images"
 
 
-@pytest.mark.parametrize("options", [{}, {CONF_AI_VIDEO: ""}, {CONF_AI_VIDEO: None}])
+@pytest.mark.parametrize("options", [{}, {CONF_AI_IMAGE: ""}, {CONF_AI_IMAGE: None}])
 def test_entity_for_job_is_none_without_a_choice(options: dict) -> None:
     # None means: pass no entity and let Home Assistant use its default.
-    assert entity_for_job(options, CONF_AI_VIDEO) is None
+    assert entity_for_job(options, CONF_AI_IMAGE) is None
+
+
+def test_the_video_is_no_job_of_an_ai_task_entity_any_more() -> None:
+    # Videos are watched by Gemini with an API key of their own (see ai_video).
+    assert AI_JOBS == (CONF_AI_TEXT, CONF_AI_IMAGE)
+    with pytest.raises(ValueError):
+        entity_for_job({"ai_video": "ai_task.old_choice"}, "ai_video")
 
 
 def test_entity_for_job_rejects_unknown_jobs() -> None:
@@ -80,7 +89,7 @@ async def test_options_form_has_one_optional_field_per_setting(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
     fields = {str(key): key for key in result["data_schema"].schema}
-    assert set(fields) == {CONF_LANGUAGE, CONF_TODO_LIST, *AI_JOBS}
+    assert set(fields) == {CONF_LANGUAGE, CONF_TODO_LIST, *AI_JOBS, *GEMINI_FIELDS}
     # Optional: leaving a field empty means Home Assistant's default.
     assert all(isinstance(key, vol.Optional) for key in fields.values())
 
@@ -111,6 +120,8 @@ def frontend_offers(selector: dict, entity_id: str, features: int) -> bool:
     )
 
 
+GEMINI_FIELDS = (CONF_GEMINI_API_KEY, CONF_GEMINI_MODEL, CONF_GEMINI_REMOVE_KEY)
+
 # An installation with a few of everything: (entity id, supported_features).
 ENTITIES = [
     ("light.kitchen", 1),  # bit 1 means something else for a light
@@ -130,7 +141,12 @@ async def test_options_form_is_serializable(hass: HomeAssistant) -> None:
 
     fields = form_fields(result["data_schema"])
 
-    assert {f["name"] for f in fields} == {CONF_LANGUAGE, CONF_TODO_LIST, *AI_JOBS}
+    assert {f["name"] for f in fields} == {
+        CONF_LANGUAGE,
+        CONF_TODO_LIST,
+        *AI_JOBS,
+        *GEMINI_FIELDS,
+    }
 
 
 async def test_the_form_offers_only_the_right_entities(hass: HomeAssistant) -> None:
@@ -207,7 +223,6 @@ async def test_saving_stores_the_choice_per_job(hass: HomeAssistant) -> None:
         {
             CONF_AI_TEXT: "ai_task.text_model",
             CONF_AI_IMAGE: "ai_task.vision_model",
-            CONF_AI_VIDEO: "ai_task.video_model",
         },
     )
 
@@ -215,36 +230,37 @@ async def test_saving_stores_the_choice_per_job(hass: HomeAssistant) -> None:
     assert entry.options == {
         CONF_AI_TEXT: "ai_task.text_model",
         CONF_AI_IMAGE: "ai_task.vision_model",
-        CONF_AI_VIDEO: "ai_task.video_model",
     }
-    assert entity_for_job(entry.options, CONF_AI_VIDEO) == "ai_task.video_model"
+    assert entity_for_job(entry.options, CONF_AI_IMAGE) == "ai_task.vision_model"
 
 
 async def test_reopening_shows_the_saved_choice_and_allows_changes(
     hass: HomeAssistant,
 ) -> None:
     entry = await setup_entry(
-        hass, {CONF_AI_IMAGE: "ai_task.vision_a", CONF_AI_VIDEO: "ai_task.video_a"}
+        hass, {CONF_AI_IMAGE: "ai_task.vision_a", CONF_AI_TEXT: "ai_task.text_a"}
     )
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert suggested(result["data_schema"]) == {
         CONF_LANGUAGE: None,
         CONF_TODO_LIST: None,
-        CONF_AI_TEXT: None,
+        CONF_AI_TEXT: "ai_task.text_a",
         CONF_AI_IMAGE: "ai_task.vision_a",
-        CONF_AI_VIDEO: "ai_task.video_a",
+        CONF_GEMINI_API_KEY: None,
+        CONF_GEMINI_MODEL: None,
+        CONF_GEMINI_REMOVE_KEY: None,
     }
 
     # Change one job and leave another untouched.
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {CONF_AI_IMAGE: "ai_task.vision_b", CONF_AI_VIDEO: "ai_task.video_a"},
+        {CONF_AI_IMAGE: "ai_task.vision_b", CONF_AI_TEXT: "ai_task.text_a"},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options == {
         CONF_AI_IMAGE: "ai_task.vision_b",
-        CONF_AI_VIDEO: "ai_task.video_a",
+        CONF_AI_TEXT: "ai_task.text_a",
     }
 
 
@@ -359,6 +375,10 @@ def test_every_field_has_a_label_and_a_description(language: str) -> None:
     form = texts["options"]["step"]["init"]
 
     assert form["title"] and form["description"]
-    assert set(form["data"]) == {CONF_LANGUAGE, CONF_TODO_LIST, *AI_JOBS}
-    assert set(form["data_description"]) == {CONF_LANGUAGE, CONF_TODO_LIST, *AI_JOBS}
+    fields = {CONF_LANGUAGE, CONF_TODO_LIST, *AI_JOBS, *GEMINI_FIELDS}
+    assert set(form["data"]) == fields
+    assert set(form["data_description"]) == fields
     assert all(form["data"].values()) and all(form["data_description"].values())
+    # Every error the form can show has a text.
+    assert set(texts["options"]["error"]) == {"invalid_api_key", "key_and_remove"}
+    assert all(texts["options"]["error"].values())

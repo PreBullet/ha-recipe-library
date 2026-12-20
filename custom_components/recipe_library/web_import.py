@@ -18,7 +18,7 @@ from .ai_recipe import (
     AiUnavailableError,
     page_to_text,
 )
-from .ai_video import async_read_video, gemini_client
+from .ai_video import async_read_video, gemini_credentials
 from .fetch import (
     PageTooLargeError,
     check_url,
@@ -78,10 +78,10 @@ async def async_import_url(
 
     The recipe is read from the structured data of the page. A page without it
     is read by an AI Task entity instead, if one can be used. A YouTube link
-    is watched by Gemini (see ``ai_video``), together with its description,
-    and its thumbnail becomes the picture. The text of a post of a social
-    media platform is read by an AI Task entity (see ``_async_read_post``),
-    and the draft has ``post`` set. The draft has the
+    is watched by Gemini (see ``ai_video``, it needs the API key of the user),
+    together with its description, and its thumbnail becomes the picture. The
+    text of a post of a social media platform is read by an AI Task entity (see
+    ``_async_read_post``), and the draft has ``post`` set. The draft has the
     fields of a recipe (without tags), ``ai`` (whether an AI read it) and
     ``image_issue``, which says why there is no picture (see the constants
     above). A video draft also has ``description_issue``, which is empty or
@@ -93,7 +93,7 @@ async def async_import_url(
     # Pages are asked for in the preferred language, many sites have a version.
     language = preferred_language(hass)
     if video_id := youtube_id(url):
-        gemini_client(hass)  # fails early, before anything is loaded
+        gemini_credentials(hass)  # fails early, before anything is loaded
         description = await _async_description(video_id, language)
         draft = await async_read_video(hass, video_id, description)
         draft["description_issue"] = "" if description else ISSUE_NO_DESCRIPTION

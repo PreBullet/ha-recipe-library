@@ -195,8 +195,12 @@ const STRINGS = {
       "TikTok does not give out the description of its videos at the moment, so this post cannot be read. Copy the description in the TikTok app and paste it under Text or photo, or use a screenshot.",
     errNoRecipePost:
       "No recipe was found in the text of the post. If the recipe is only in the video, copy the caption or take a screenshot of the recipe and use Text or photo.",
-    errAiVideoUnavailable:
-      "YouTube videos are read by Google Gemini. Set up the Google Generative AI integration and choose its AI Task entity for Videos in the settings of Recipe Library.",
+    errGeminiKeyMissing:
+      "YouTube videos are read by Google Gemini and need your own Gemini API key. Enter one in the settings of Recipe Library (Settings > Devices & services > Recipe Library > Configure).",
+    errGeminiKeyInvalid:
+      "Google did not accept the Gemini API key. Check the key in the settings of Recipe Library, and that it may use the Gemini API.",
+    errGeminiModelUnavailable:
+      "The chosen Gemini model is not available for this key. Choose another model in the settings of Recipe Library.",
     errAiRateLimited:
       "The limit of the AI provider is reached. Wait a moment and try again, or try a shorter video.",
     errVideoFailed:
@@ -374,8 +378,12 @@ const STRINGS = {
       "TikTok gibt die Beschreibung seiner Videos im Moment nicht heraus, deshalb kann dieser Beitrag nicht gelesen werden. Kopiere die Beschreibung in der TikTok-App und füge sie unter Text oder Bild ein, oder nimm einen Screenshot.",
     errNoRecipePost:
       "Im Text des Beitrags wurde kein Rezept gefunden. Steht das Rezept nur im Video, kopiere die Beschreibung oder mache einen Screenshot vom Rezept und nutze Text oder Bild.",
-    errAiVideoUnavailable:
-      "YouTube-Videos liest Google Gemini. Richte die Integration Google Generative AI ein und wähle ihre AI-Task-Entität unter Videos in den Einstellungen von Recipe Library.",
+    errGeminiKeyMissing:
+      "YouTube-Videos liest Google Gemini und braucht dafür deinen eigenen Gemini-API-Schlüssel. Trage ihn in den Einstellungen von Recipe Library ein (Einstellungen › Geräte & Dienste › Recipe Library › Konfigurieren).",
+    errGeminiKeyInvalid:
+      "Google hat den Gemini-API-Schlüssel nicht akzeptiert. Prüfe den Schlüssel in den Einstellungen von Recipe Library und ob er die Gemini API nutzen darf.",
+    errGeminiModelUnavailable:
+      "Das gewählte Gemini-Modell ist für diesen Schlüssel nicht verfügbar. Wähle in den Einstellungen von Recipe Library ein anderes Modell.",
     errAiRateLimited:
       "Das Limit des KI-Anbieters ist erreicht. Warte einen Moment und versuche es erneut, oder nimm ein kürzeres Video.",
     errVideoFailed:
@@ -1050,8 +1058,12 @@ class RecipeLibraryCard extends HTMLElement {
         return this._t(context === "tiktok" ? "errPostFailedTikTok" : "errPostFailed");
       case "no_recipe_post":
         return this._t("errNoRecipePost");
-      case "ai_video_unavailable":
-        return this._t("errAiVideoUnavailable");
+      case "gemini_key_missing":
+        return this._t("errGeminiKeyMissing");
+      case "gemini_key_invalid":
+        return this._t("errGeminiKeyInvalid");
+      case "gemini_model_unavailable":
+        return this._t("errGeminiModelUnavailable");
       case "ai_rate_limited":
         return this._t("errAiRateLimited");
       case "video_failed":

@@ -24,3 +24,11 @@ def test_one_to_three_categories():
     for category in categories:
         assert category == category.lower()
         assert category.count(".") <= 1
+
+
+def test_no_other_integration_is_needed():
+    """The integration stands alone: its own Gemini key, no other integration."""
+    manifest = _manifest()
+    assert "after_dependencies" not in manifest
+    assert manifest["dependencies"] == ["frontend", "http", "websocket_api"]
+    assert manifest["requirements"] == []

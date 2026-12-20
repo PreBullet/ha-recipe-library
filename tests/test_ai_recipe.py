@@ -20,6 +20,7 @@ from custom_components.recipe_library.ai_recipe import (
     draft_from_ai,
     draft_from_translation,
     page_to_text,
+    parse_json_answer,
 )
 from custom_components.recipe_library.importer import NoRecipeError
 from custom_components.recipe_library.library import (
@@ -487,3 +488,39 @@ def test_a_recipe_without_ingredients_stays_without() -> None:
     assert translated["ingredients"] == []
     with pytest.raises(AiFailedError):
         draft_from_translation(TRANSLATED, original)  # it invented two
+
+
+# -- the answer of an AI as JSON
+
+
+def test_a_plain_json_answer_is_read() -> None:
+    assert parse_json_answer(' {"title": "Soup"}\n') == {"title": "Soup"}
+
+
+def test_an_answer_in_a_code_block_is_read() -> None:
+    assert parse_json_answer('```json\n{"title": "Soup"}\n```') == {"title": "Soup"}
+
+
+def test_a_sentence_around_the_object_is_ignored() -> None:
+    answer = 'Here it is: {"title": "Soup", "steps": ["Boil."]} Enjoy!'
+    assert parse_json_answer(answer) == {"title": "Soup", "steps": ["Boil."]}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        None,
+        5,
+        ["a list"],
+        "",
+        "no json at all",
+        "{broken",
+        "broken}",
+        "} reversed {",
+        "Here: {not: json} done",
+        "two objects {a} and {b}",
+    ],
+)
+def test_anything_else_is_a_failure(answer: Any) -> None:
+    with pytest.raises(AiFailedError):
+        parse_json_answer(answer)
