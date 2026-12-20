@@ -14,15 +14,13 @@ from pathlib import Path
 import aiohttp
 import pytest
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.components.diagnostics import (
-    get_diagnostics_for_config_entry,
-)
 
 from custom_components.recipe_library import ai_video
 from custom_components.recipe_library.ai_recipe import LibraryError
 from custom_components.recipe_library.const import CONF_GEMINI_API_KEY
 
 from .google_fake import TEST_KEY, Answer, FakeGoogle, failure, reply
+from .ha_testing import get_diagnostics_for_config_entry
 from .serialization import form_fields
 from .test_ai_settings import setup_entry
 from .test_ai_video import (  # noqa: F401  (fixtures)

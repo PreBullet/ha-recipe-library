@@ -8,7 +8,6 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.recipe_library.ai_settings import entity_for_job
 from custom_components.recipe_library.const import (
@@ -24,6 +23,7 @@ from custom_components.recipe_library.const import (
 )
 from custom_components.recipe_library.storage import async_get_store
 
+from .ha_testing import MockConfigEntry
 from .serialization import form_fields
 
 INTEGRATION = Path(__file__).parent.parent / "custom_components" / DOMAIN

@@ -69,9 +69,14 @@ jobs:
       - name: Test
         run: pytest -q
 
-  # The tests above use the Home Assistant version pinned in
-  # requirements_test.txt. This job takes the newest one, so a change in Home
-  # Assistant shows up here before it reaches users. It never blocks a change.
+  # The tests above use the Home Assistant versions pinned in
+  # requirements_test.txt and requirements_test_min.txt, with the community test
+  # package. This job takes the newest Home Assistant, so a change in it shows up
+  # here before it reaches users. It uses the official test package
+  # pytest-homeassistant, which exists only for the newest version and needs
+  # Python 3.14.2 or newer. Python is pinned on purpose: move to a newer one only
+  # after Home Assistant and the package are known to work with it. This job
+  # never blocks a change.
   newest-home-assistant:
     name: Tests with the newest Home Assistant
     runs-on: ubuntu-latest
@@ -80,13 +85,24 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.x"
+          python-version: "3.14"
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install pytest-homeassistant-custom-component home-assistant-frontend PyTurboJPEG
+          pip install pytest-homeassistant home-assistant-frontend PyTurboJPEG
           python scripts/install_component_requirements.py ai_task conversation todo media_source
-      - name: Test
+      - name: Check what is installed
         run: |
-          pip list | grep -i -E "^(homeassistant|pytest-homeassistant-custom-component) " || true
-          pytest -q
+          python - <<'PY'
+          import importlib.util
+          import sys
+
+          assert sys.version_info[:2] == (3, 14), sys.version
+          assert importlib.util.find_spec("pytest_homeassistant") is not None
+          assert importlib.util.find_spec("pytest_homeassistant_custom_component") is None, (
+              "the community test package must not be installed next to the official one"
+          )
+          PY
+          pip list | grep -i -E "^(homeassistant|pytest-homeassistant) " || true
+      - name: Test
+        run: pytest -q

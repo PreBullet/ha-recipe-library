@@ -1,7 +1,7 @@
 """Shared test fixtures."""
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -16,14 +16,52 @@ from custom_components.recipe_library import fetch as fetch_module
 from custom_components.recipe_library.fetch import SafeResolver
 
 from .google_fake import FakeGoogle
+from .ha_testing import PLUGIN, get_test_config_dir
 
-pytest_plugins = "pytest_homeassistant_custom_component"
+pytest_plugins = PLUGIN
+
+
+def _files_in(folder: Path) -> dict[Path, tuple[int, int]]:
+    """Return every file below a folder with its size and time of change."""
+    return {
+        path: (stat.st_size, stat.st_mtime_ns)
+        for path in folder.rglob("*")
+        if path.is_file() and (stat := path.stat())
+    }
+
+
+@pytest.fixture(scope="session", autouse=True)
+def leave_no_files_behind() -> Iterator[None]:
+    """Fail the run when a test writes into the folder of the test package.
+
+    The package keeps one configuration folder for all tests, inside the package
+    or inside this project, depending on its version. Tests must use their own.
+    """
+    shared = Path(get_test_config_dir())
+    before = _files_in(shared)
+    yield
+    left = sorted(str(path) for path in _files_in(shared).keys() - before.keys())
+    changed = sorted(
+        str(path)
+        for path, state in _files_in(shared).items()
+        if path in before and before[path] != state
+    )
+    assert not left and not changed, (
+        f"Tests left files in {shared}: new {left[:5]}, changed {changed[:5]}"
+    )
 
 
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     """Allow Home Assistant to load the integration from custom_components."""
     return
+
+
+@pytest.fixture
+async def hass(hass: HomeAssistant, tmp_path: Path) -> HomeAssistant:
+    """Give every test its own configuration folder, so nothing is left behind."""
+    hass.config.config_dir = str(tmp_path)
+    return hass
 
 
 @pytest.fixture

@@ -31,6 +31,10 @@ from custom_components.recipe_library.storage import RecipeStore
 
 # Read at import time, before the test environment replaces it.
 REAL_ASYNC_LOAD = Store._async_load
+try:  # Home Assistant 2026.12 reads and writes through this class
+    from homeassistant.helpers.storage import _FileStoreIO as REAL_FILE_IO
+except ImportError:  # older versions
+    REAL_FILE_IO = None
 
 DAY = 24 * 3600
 
@@ -44,7 +48,11 @@ def data_file(hass: HomeAssistant, image_dir: Path) -> Iterator[Path]:
     """
     path = Path(hass.config.path(STORAGE_DIR, STORAGE_KEY))
     image_dir.mkdir(parents=True, exist_ok=True)
-    with patch.object(Store, "_async_load", REAL_ASYNC_LOAD):
+    if REAL_FILE_IO is not None:
+        replacement = patch("homeassistant.helpers.storage._FileStoreIO", REAL_FILE_IO)
+    else:
+        replacement = patch.object(Store, "_async_load", REAL_ASYNC_LOAD)
+    with replacement:
         yield path
 
 
