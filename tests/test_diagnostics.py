@@ -46,8 +46,9 @@ async def test_an_empty_library_is_reported_with_zeros(
         "ai_entities_chosen": {
             "ai_text": False,
             "ai_image": False,
-            "ai_video": False,
         },
+        "gemini_key_saved": False,
+        "gemini_model": "gemini-3.8-flash",
     }
     assert diagnostics["integration_version"]
 

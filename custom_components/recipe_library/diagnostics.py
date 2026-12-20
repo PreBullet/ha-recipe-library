@@ -1,8 +1,8 @@
 """Diagnostics of Recipe Library.
 
 The download contains only numbers and whether a setting is chosen. It has no
-recipe, no tag name, no entity id and no address, so it can be attached to a
-bug report without a second look.
+recipe, no tag name, no entity id, no address and no API key, so it can be
+attached to a bug report without a second look.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.loader import async_get_integration
 
+from .ai_settings import gemini_api_key, gemini_model
 from .const import AI_JOBS, CONF_LANGUAGE, CONF_TODO_LIST, DOMAIN
 from .storage import RecipeLibraryConfigEntry
 
@@ -41,5 +42,8 @@ async def async_get_config_entry_diagnostics(
             "ai_entities_chosen": {
                 job: bool(entry.options.get(job)) for job in AI_JOBS
             },
+            # Whether a key is saved, never the key itself.
+            "gemini_key_saved": gemini_api_key(entry.options) is not None,
+            "gemini_model": gemini_model(entry.options),
         },
     }

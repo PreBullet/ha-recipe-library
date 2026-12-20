@@ -64,10 +64,22 @@ class AiTimeoutError(LibraryError):
     code = "ai_timeout"
 
 
-class AiVideoUnavailableError(LibraryError):
-    """No Google Gemini entity is there to watch a video."""
+class GeminiKeyMissingError(LibraryError):
+    """No Gemini API key is saved, so no video can be watched."""
 
-    code = "ai_video_unavailable"
+    code = "gemini_key_missing"
+
+
+class GeminiKeyInvalidError(LibraryError):
+    """Google did not accept the Gemini API key."""
+
+    code = "gemini_key_invalid"
+
+
+class GeminiModelUnavailableError(LibraryError):
+    """The chosen Gemini model is not available for the key."""
+
+    code = "gemini_model_unavailable"
 
 
 class AiRateLimitedError(LibraryError):
@@ -217,8 +229,18 @@ def parse_json_answer(answer: Any) -> Any:
         text = text.split("\n", 1)[-1].removesuffix("```").strip()
     try:
         return json.loads(text)
-    except ValueError as err:
-        raise AiFailedError("the answer of the AI is not JSON") from err
+    except ValueError:
+        pass
+    # A model that is not put into JSON mode may add a sentence around the
+    # object. What lies between the first "{" and the last "}" is tried, the
+    # draft is checked field by field afterwards anyway.
+    start, end = text.find("{"), text.rfind("}")
+    if 0 <= start < end:
+        try:
+            return json.loads(text[start : end + 1])
+        except ValueError:
+            pass
+    raise AiFailedError("the answer of the AI is not JSON")
 
 
 # -- the text of a web page

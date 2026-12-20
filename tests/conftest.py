@@ -11,8 +11,11 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 from homeassistant.core import HomeAssistant
 
+from custom_components.recipe_library import ai_video
 from custom_components.recipe_library import fetch as fetch_module
 from custom_components.recipe_library.fetch import SafeResolver
+
+from .google_fake import FakeGoogle
 
 pytest_plugins = "pytest_homeassistant_custom_component"
 
@@ -75,6 +78,18 @@ async def make_site(
     yield start
     for server in servers:
         await server.close()
+
+
+@pytest.fixture
+async def google(
+    monkeypatch: pytest.MonkeyPatch, socket_enabled: None
+) -> AsyncIterator[FakeGoogle]:
+    """A simulated Gemini API; the integration talks to it instead of Google."""
+    fake = await FakeGoogle().start()
+    monkeypatch.setattr(ai_video, "GEMINI_URL", fake.template)
+    monkeypatch.setattr(ai_video, "RETRY_DELAY", 0)
+    yield fake
+    await fake.close()
 
 
 @dataclass

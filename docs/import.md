@@ -9,7 +9,7 @@ Tap **+** on the card. The next screen offers three ways to add a recipe: **Link
 | You have | What to do | AI needed? | Details |
 | --- | --- | --- | --- |
 | A recipe web page | Paste the link under **Link** | No for the many sites with structured recipe data, otherwise optional | [Import from a web page](import-web.md) |
-| A YouTube video | Paste the link under **Link** | Yes, Google Gemini | [Import from YouTube](import-youtube.md) |
+| A YouTube video | Paste the link under **Link** | Yes, Google Gemini (your own API key) | [Import from YouTube](import-youtube.md) |
 | A post on Instagram, Facebook or X | Paste the link under **Link** | Yes, any provider | [Import from social media](import-social.md) |
 | A text, a screenshot or a photo of a cookbook page | Use **Text or photo** | Yes, for pictures one that accepts attachments | [Import from text or a photo](import-text-photo.md) |
 | Nothing to import | Use **Manual** | No | [Using the library](usage.md) |

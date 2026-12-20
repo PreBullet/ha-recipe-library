@@ -39,8 +39,19 @@ CONF_TODO_LIST = "todo_list"
 # (Settings > System > AI).
 CONF_AI_TEXT = "ai_text"  # websites and pasted text
 CONF_AI_IMAGE = "ai_image"  # screenshots and photos
-CONF_AI_VIDEO = "ai_video"  # videos
-AI_JOBS = (CONF_AI_TEXT, CONF_AI_IMAGE, CONF_AI_VIDEO)
+AI_JOBS = (CONF_AI_TEXT, CONF_AI_IMAGE)
+
+# YouTube videos are watched by Google Gemini through its own API, with a key
+# of the user (options of the config entry). An empty key field in the form
+# keeps the saved key; the switch removes it and is never stored.
+CONF_GEMINI_API_KEY = "gemini_api_key"
+CONF_GEMINI_MODEL = "gemini_model"
+CONF_GEMINI_REMOVE_KEY = "gemini_remove_key"
+# Only these models can be chosen: stable models that read video. The first one
+# is used when nothing is chosen. Never take a model name from anywhere else,
+# it becomes part of the address that the key is sent to.
+GEMINI_MODELS = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
+DEFAULT_GEMINI_MODEL = GEMINI_MODELS[0]
 
 # Web imports that may run at the same time.
 MAX_PARALLEL_IMPORTS = 2

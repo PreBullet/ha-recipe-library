@@ -14,22 +14,30 @@
     "step": {
       "init": {
         "title": "Settings",
-        "description": "Choose the preferred language, the to-do list for the shopping list and which AI Task entity does which kind of import. Leave a field empty to use the default: the language of Home Assistant, no shopping list, or the preferred AI Task entity of Home Assistant (Settings > System > AI). The content you import is sent to the provider behind the entity you choose.",
+        "description": "Choose the preferred language, the to-do list for the shopping list, which AI Task entity does which kind of import, and the Gemini settings for YouTube videos. Leave a field empty to use the default: the language of Home Assistant, no shopping list, or the preferred AI Task entity of Home Assistant (Settings > System > AI). The content you import is sent to the provider behind the entity you choose. YouTube videos are the exception: they are sent to Google Gemini with your own API key.",
         "data": {
           "language": "Preferred language",
           "todo_list": "Shopping list",
           "ai_text": "Websites and text",
           "ai_image": "Images and screenshots",
-          "ai_video": "Videos"
+          "gemini_api_key": "Gemini API key",
+          "gemini_model": "Gemini model",
+          "gemini_remove_key": "Remove the saved Gemini API key"
         },
         "data_description": {
           "language": "The language your recipes are kept in. After an import, a recipe in another language can be translated into it by an AI, but only after you confirm. Leave empty to use the language of Home Assistant.",
           "todo_list": "The to-do list that the ingredients of a recipe are sent to, for example your shopping list. Every ingredient becomes an item of its own. Leave empty to hide the shopping list button in the recipe.",
           "ai_text": "Reads recipes from web pages, posts on social media (Instagram, Facebook, X) and pasted text. Needs an entity that can generate data.",
           "ai_image": "Reads recipes from screenshots and photos, for example of a cookbook page. Needs an entity that accepts attachments.",
-          "ai_video": "Reads YouTube links: Gemini watches the video itself, nothing is downloaded. Only works with an AI Task entity of the Google Generative AI integration (Gemini)."
+          "gemini_api_key": "Needed only for YouTube links: Gemini watches the video itself, nothing is downloaded. Get a key in Google AI Studio. The YouTube address and the instructions are sent to Google, which may charge for it or limit it by quota. A saved key is never shown again: leave this empty to keep it, or enter a new key to replace it. The key is stored in Home Assistant as plain text, not encrypted.",
+          "gemini_model": "The Gemini model that watches the videos. Leave the default unless Google retires it.",
+          "gemini_remove_key": "Switch this on and save to delete the saved key. YouTube links then no longer work until you enter a new key."
         }
       }
+    },
+    "error": {
+      "invalid_api_key": "This does not look like an API key. It has 10 to 256 characters without spaces. Copy it again from Google AI Studio.",
+      "key_and_remove": "Enter a new key or remove the saved one, not both."
     }
   },
   "exceptions": {

@@ -47,7 +47,7 @@ It does one thing well: no login, no meal planner, no ingredient database. The c
 | --- | --- |
 | **Collect recipes** | Add them by hand with photo, time, servings, ingredients, steps, notes and a source. Edit or delete any recipe at any time. → [Using the library](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/usage.md) |
 | **Import from the web** | Paste the link of a recipe page. Most recipe sites work without any AI. → [Import from a web page](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/import-web.md) |
-| **Import from YouTube** | Google Gemini watches the video and writes down the recipe. Nothing is downloaded. → [Import from YouTube](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/import-youtube.md) |
+| **Import from YouTube** | Google Gemini watches the video and writes down the recipe. Needs your own Gemini API key, everything else works without. Nothing is downloaded. → [Import from YouTube](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/import-youtube.md) |
 | **Import from social media** | Instagram, Facebook and X: an AI reads the recipe from the text of the post. → [Import from social media](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/import-social.md) |
 | **Import from text or a photo** | Paste a recipe or choose a screenshot or a photo of a cookbook page. → [Import from text or a photo](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/import-text-photo.md) |
 | **Translate** | A recipe in another language can be translated into yours, but only after you confirm. → [Language and translation](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/language-and-translation.md) |
@@ -78,7 +78,8 @@ The integration serves and registers the card itself: no dashboard resource, no 
 
 - **Home Assistant 2025.8 or newer.** Tested with 2025.8 and 2026.2.
 - **No other cards or integrations**, no `card-mod`, no extra dashboard resource and no Python packages.
-- **Optional, only for the AI import and the translation:** an AI provider with an AI Task entity, for example OpenAI, Google Gemini, Anthropic or Ollama. YouTube videos need Google Gemini (the *Google Generative AI* integration).
+- **Optional, only for the AI import and the translation:** an AI provider with an AI Task entity, for example OpenAI, Google Gemini, Anthropic or Ollama.
+- **Optional, only for YouTube videos:** a Gemini API key of your own, saved in the settings of Recipe Library (no other integration is needed). Google may charge for it or limit it by quota, and the YouTube address, the video description and the prompt are sent to Google. See [Import from YouTube](https://github.com/PreBullet/ha-recipe-library/blob/main/docs/import-youtube.md).
 - **Optional, only for the shopping list:** a to-do list of Home Assistant, for example *Shopping list*, *Local To-do*, *Todoist* or *Google Tasks*.
 - **Network access only when you import.** There is no telemetry.
 

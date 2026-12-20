@@ -16,7 +16,7 @@ custom_components/recipe_library/
   translation.py     the preferred language and the offer to translate a draft
   social.py          recognises links of social media, builds the embedding addresses, reads the text of a post from them (no Home Assistant imports)
   video.py           recognises YouTube links, builds the watch and thumbnail addresses, reads the description from a watch page (no Home Assistant imports)
-  ai_video.py        lets Gemini watch a YouTube video (with its description) through the Google integration
+  ai_video.py        lets Gemini watch a YouTube video (with its description) through the Gemini API with the key of the user
   media_source.py    hands a stored picture to AI Task as an attachment
   images.py          photo checks and files (no Home Assistant imports)
   views.py           HTTP view that serves the photos (login or signed address needed)
@@ -71,6 +71,16 @@ The unit tests cannot replace a look at a real Home Assistant. Before a release 
 3. Open one of these addresses without the `authSig` part in a private window: the answer is `401`.
 4. Restart Home Assistant while the dashboard stays open, wait until the card is connected again and open the list again: the photos show. At most one failed request per photo is allowed, never a loop.
 5. Sign out and sign in as another user: the photos show, and the addresses of the first user are not used.
+
+## Checking YouTube by hand
+
+The tests simulate the Gemini API (`tests/google_fake.py`), no test needs a real key and none is ever stored in the repository or in CI. Before a release that touches the video import, check once with a real key of your own and a public video:
+
+1. In the settings, save the key. Open the form again: the field is empty. Save without typing: the key is kept (a YouTube import still works).
+2. Import a public cooking video: the draft opens with the recipe, the description note is empty if the video has a description, the thumbnail is the photo.
+3. Import a private or removed video: the card says that the video could not be read.
+4. Remove the key with the switch and import again: the card asks for a key.
+5. Search the Home Assistant log for the key: it is not there.
 
 ## Releasing
 

@@ -14,22 +14,30 @@
     "step": {
       "init": {
         "title": "Einstellungen",
-        "description": "Lege die bevorzugte Sprache fest, die To-do-Liste für die Einkaufsliste und welche AI-Task-Entität welche Art von Import übernimmt. Ein leeres Feld verwendet den Standard: die Sprache von Home Assistant, keine Einkaufsliste bzw. die bevorzugte AI-Task-Entität von Home Assistant (Einstellungen > System > KI). Die importierten Inhalte werden an den Anbieter gesendet, der hinter der gewählten Entität steht.",
+        "description": "Lege die bevorzugte Sprache fest, die To-do-Liste für die Einkaufsliste, welche AI-Task-Entität welche Art von Import übernimmt, und die Gemini-Einstellungen für YouTube-Videos. Ein leeres Feld verwendet den Standard: die Sprache von Home Assistant, keine Einkaufsliste bzw. die bevorzugte AI-Task-Entität von Home Assistant (Einstellungen > System > KI). Die importierten Inhalte werden an den Anbieter gesendet, der hinter der gewählten Entität steht. YouTube-Videos sind die Ausnahme: Sie gehen mit deinem eigenen API-Schlüssel an Google Gemini.",
         "data": {
           "language": "Bevorzugte Sprache",
           "todo_list": "Einkaufsliste",
           "ai_text": "Webseiten und Text",
           "ai_image": "Bilder und Screenshots",
-          "ai_video": "Videos"
+          "gemini_api_key": "Gemini-API-Schlüssel",
+          "gemini_model": "Gemini-Modell",
+          "gemini_remove_key": "Gespeicherten Gemini-API-Schlüssel entfernen"
         },
         "data_description": {
           "language": "Die Sprache, in der deine Rezepte gespeichert werden. Nach einem Import kann ein Rezept in einer anderen Sprache von einer KI in diese Sprache übersetzt werden, aber nur nach deiner Bestätigung. Leer lassen, um die Sprache von Home Assistant zu verwenden.",
           "todo_list": "Die To-do-Liste, an die die Zutaten eines Rezepts gesendet werden, zum Beispiel deine Einkaufsliste. Jede Zutat wird ein eigener Eintrag. Leer lassen, um den Einkaufslisten-Button im Rezept auszublenden.",
           "ai_text": "Liest Rezepte aus Webseiten, Beiträgen auf Social Media (Instagram, Facebook, X) und eingefügtem Text. Benötigt eine Entität, die Daten erzeugen kann.",
           "ai_image": "Liest Rezepte aus Screenshots und Fotos, zum Beispiel von einer Kochbuchseite. Benötigt eine Entität, die Anhänge akzeptiert.",
-          "ai_video": "Liest YouTube-Links: Gemini schaut das Video selbst an, es wird nichts heruntergeladen. Funktioniert nur mit einer AI-Task-Entität der Integration Google Generative AI (Gemini)."
+          "gemini_api_key": "Nur für YouTube-Links nötig: Gemini schaut das Video selbst an, es wird nichts heruntergeladen. Einen Schlüssel bekommst du in Google AI Studio. Die YouTube-Adresse und die Anweisungen werden an Google gesendet; Google kann dafür Kosten berechnen oder die Nutzung durch Kontingente begrenzen. Ein gespeicherter Schlüssel wird nie wieder angezeigt: Lass das Feld leer, um ihn zu behalten, oder gib einen neuen ein, um ihn zu ersetzen. Der Schlüssel liegt im Klartext in Home Assistant, nicht verschlüsselt.",
+          "gemini_model": "Das Gemini-Modell, das die Videos ansieht. Lass den Standard, solange Google es nicht abkündigt.",
+          "gemini_remove_key": "Einschalten und speichern, um den gespeicherten Schlüssel zu löschen. YouTube-Links funktionieren dann nicht mehr, bis du einen neuen Schlüssel einträgst."
         }
       }
+    },
+    "error": {
+      "invalid_api_key": "Das sieht nicht nach einem API-Schlüssel aus. Er hat 10 bis 256 Zeichen ohne Leerzeichen. Kopiere ihn noch einmal aus Google AI Studio.",
+      "key_and_remove": "Gib entweder einen neuen Schlüssel ein oder entferne den gespeicherten, nicht beides."
     }
   },
   "exceptions": {
