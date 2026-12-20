@@ -20,7 +20,9 @@ from homeassistant.config_entries import (
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import (
+
+from .ha_testing import (
+    SETUP_RESULT,
     MockConfigEntry,
     MockModule,
     MockPlatform,
@@ -100,7 +102,7 @@ async def setup_ai(
 
     async def setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await hass.config_entries.async_forward_entry_setups(entry, [Platform.AI_TASK])
-        return True
+        return SETUP_RESULT
 
     async def setup_platform(hass: HomeAssistant, entry: ConfigEntry, add) -> None:
         add(list(entities))

@@ -11,10 +11,6 @@ from homeassistant.components import frontend
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components.recipe_library.const import (
     CARD_URL,
@@ -24,6 +20,11 @@ from custom_components.recipe_library.const import (
 )
 from custom_components.recipe_library.images import MAX_IMAGE_BYTES
 from custom_components.recipe_library.storage import async_get_store
+
+from .ha_testing import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 # What a subscriber gets as settings while nothing is chosen in the options.
 NO_SETTINGS = {"settings": {"todo_list": None}}

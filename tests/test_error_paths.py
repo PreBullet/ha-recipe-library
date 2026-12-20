@@ -4,12 +4,12 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.recipe_library.const import DOMAIN
 from custom_components.recipe_library.images import ImageStore
 from custom_components.recipe_library.storage import RecipeStore, async_get_store
 
+from .ha_testing import MockConfigEntry
 from .test_integration import JPEG, call, encoded, setup_integration
 
 NOT_FOUND = "does-not-exist"

@@ -12,7 +12,9 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import (
+
+from .ha_testing import (
+    SETUP_RESULT,
     MockConfigEntry,
     MockModule,
     MockPlatform,
@@ -72,7 +74,7 @@ async def setup_todo(hass: HomeAssistant, *lists: FakeTodoList) -> list[FakeTodo
 
     async def setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await hass.config_entries.async_forward_entry_setups(entry, [Platform.TODO])
-        return True
+        return SETUP_RESULT
 
     async def setup_platform(hass: HomeAssistant, entry: ConfigEntry, add) -> None:
         add(list(lists))

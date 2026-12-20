@@ -3,10 +3,6 @@
 import json
 
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.components.diagnostics import (
-    get_diagnostics_for_config_entry,
-)
 
 from custom_components.recipe_library.const import (
     CONF_AI_TEXT,
@@ -16,6 +12,7 @@ from custom_components.recipe_library.const import (
 )
 from custom_components.recipe_library.storage import async_get_store
 
+from .ha_testing import MockConfigEntry, get_diagnostics_for_config_entry
 from .test_integration import JPEG
 
 
