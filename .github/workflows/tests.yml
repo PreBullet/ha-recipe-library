@@ -91,6 +91,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install pytest-homeassistant home-assistant-frontend PyTurboJPEG
           python scripts/install_component_requirements.py ai_task conversation todo media_source
+          # Home Assistant is tested with the library versions in its own
+          # package_constraints.txt, but its package only asks for "this version
+          # or newer". A newer library can break the test package: habluetooth 10
+          # removed a function that the package patches, and every test failed.
+          # So install once more with the versions of Home Assistant itself.
+          constraints="$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
+          pip install --constraint "$constraints" pytest-homeassistant home-assistant-frontend PyTurboJPEG
       - name: Check what is installed
         run: |
           python - <<'PY'
@@ -103,6 +110,6 @@ jobs:
               "the community test package must not be installed next to the official one"
           )
           PY
-          pip list | grep -i -E "^(homeassistant|pytest-homeassistant) " || true
+          pip list | grep -i -E "^(homeassistant|pytest-homeassistant|habluetooth) " || true
       - name: Test
         run: pytest -q
