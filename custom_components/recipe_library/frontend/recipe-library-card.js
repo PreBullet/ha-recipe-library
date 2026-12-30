@@ -145,7 +145,7 @@ const STRINGS = {
     importNote:
       "Pages that describe their recipe in a structured way, which most recipe sites do, are read directly. Other pages are read by an AI if one is set up, and then the text of the page is sent to its provider. The photo is imported too, if it is available.",
     importVideoNote:
-      "YouTube links are watched by Google Gemini, which has to be set up for Videos in the settings of Recipe Library. The description of the video is read as well. Only the link and the description are sent to Google, which loads the video itself. This can take a minute.",
+      "YouTube videos are analyzed by Google Gemini and require your own Gemini API key. Enter your API key in the Recipe Library integration settings (Settings > Devices & services > Recipe Library > Configure). The YouTube link and video description are sent to Google; Google retrieves the video itself.",
     importPostNote:
       "Links to posts on Instagram, Facebook or X are read by an AI from the text of the post, for example the caption. The video itself is not watched, and the text is sent to the AI provider. If the recipe is only in the video, copy the caption or take a screenshot and use Text or photo. TikTok gives out no descriptions at the moment: copy it in the app and use Text or photo.",
     importedHint: "Imported from the web. Please check the recipe before you save it.",
@@ -328,7 +328,7 @@ const STRINGS = {
     importNote:
       "Seiten, die ihr Rezept strukturiert beschreiben, was die meisten Rezeptseiten tun, werden direkt gelesen. Andere Seiten liest eine KI, falls eine eingerichtet ist, und dann wird der Text der Seite an deren Anbieter gesendet. Das Foto wird mit übernommen, sofern es verfügbar ist.",
     importVideoNote:
-      "YouTube-Links schaut Google Gemini an, das unter Videos in den Einstellungen von Recipe Library eingerichtet sein muss. Die Beschreibung des Videos wird mitgelesen. Nur der Link und die Beschreibung werden an Google gesendet, Google lädt das Video selbst. Das kann eine Minute dauern.",
+      "YouTube-Videos werden von Google Gemini analysiert. Dafür benötigst du deinen eigenen Gemini-API-Schlüssel. Trage ihn in den Einstellungen der Recipe Library ein (Einstellungen › Geräte & Dienste › Recipe Library › Konfigurieren). Der YouTube-Link und die Videobeschreibung werden an Google gesendet; Google lädt das Video selbst.",
     importPostNote:
       "Links zu Beiträgen auf Instagram, Facebook oder X liest eine KI aus dem Text des Beitrags, zum Beispiel der Beschreibung. Das Video selbst wird nicht angeschaut, und der Text wird an den KI-Anbieter gesendet. Steht das Rezept nur im Video, kopiere die Beschreibung oder mache einen Screenshot und nutze Text oder Bild. TikTok gibt im Moment keine Beschreibungen heraus: kopiere sie in der App und nutze Text oder Bild.",
     importedHint: "Aus dem Web importiert. Bitte das Rezept vor dem Speichern prüfen.",
